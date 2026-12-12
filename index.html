@@ -1032,6 +1032,51 @@ body {
 .rc-rail-btn{width:100%;gap:8px}
 .rc-head-btns{display:flex;gap:8px;flex-wrap:wrap}
 
+/* ===== Production v2 ===== */
+.pr-layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;padding:16px;align-items:start;background:#FDF4ED;min-height:100%}
+.pr-make{background:#fff;border-radius:16px;padding:18px;box-shadow:0 3px 14px rgba(15,61,62,.09);position:sticky;top:0;display:flex;flex-direction:column;gap:6px}
+.pr-make h3{margin:0;color:#0F3D3E;font-size:20px}
+.pr-help{font-size:12px;color:#8a7f76;margin:0 0 6px}
+.pr-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#F26A4B;font-weight:700;margin-top:8px}
+.pr-make select,.pr-make input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e3d9ce;border-radius:8px;font-size:15px;font-family:inherit}
+.pr-yield{display:grid;grid-template-columns:1fr 80px;gap:8px}
+#runBatchRequirements{margin:6px 0}
+.run-batch-req-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:5px 8px;border-radius:7px;background:#f3f8f4;color:#2f5d3d;margin-bottom:4px}
+.run-batch-req-row.req-insufficient{background:#fbe3dd;color:#b23c20}
+.pr-make .btn-checkout{margin-top:10px}
+.pr-main{min-width:0}
+.pr-head{margin-bottom:10px}
+.pr-head h2{margin:0;font-size:28px;color:#0F3D3E;letter-spacing:-.5px}
+.pr-head span{color:#8a7f76;font-size:14px}
+.pr-group{display:flex;align-items:center;gap:8px;margin:18px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#4A7C59;font-weight:800;border-bottom:2px solid #e3eee6;padding-bottom:6px}
+.pr-group em{font-style:normal;font-size:11px;background:#e7f0e9;border-radius:9px;padding:1px 8px}
+.pr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.pr-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(15,61,62,.08);display:flex;flex-direction:column;gap:6px}
+.pr-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pr-card-top strong{font-size:16px;color:#0F3D3E;line-height:1.25}
+.pr-stock{font-size:11px;font-weight:700;background:#e0f0e4;color:#2f7a45;border-radius:10px;padding:3px 9px;white-space:nowrap}
+.pr-stock.empty{background:#f1e8df;color:#8a7f76}
+.pr-sub{font-size:12px;color:#8a7f76}
+.pr-pills{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+.pr-pill{font-size:11px;background:#FDF4ED;border-radius:10px;padding:3px 9px;color:#4a423b}
+.pr-pill b{color:#0F3D3E}
+.pr-actions{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.pr-make-btn{border:none;background:#F26A4B;color:#fff;border-radius:9px;padding:8px;font-weight:700;cursor:pointer}
+.pr-edit summary{cursor:pointer;font-size:12px;font-weight:700;color:#4A7C59}
+.pr-edit .batch-ingredient-line{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed #f0e8e0}
+.pr-create{background:#fff;border-radius:14px;padding:12px 14px;margin-top:16px;box-shadow:0 2px 10px rgba(15,61,62,.06)}
+.pr-create summary{cursor:pointer;font-weight:700;color:#F26A4B}
+.pr-sec{margin:24px 0 8px;color:#0F3D3E}
+.batch-history-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;align-items:start;background:#fff;border-radius:12px;padding:10px 14px;margin-bottom:8px;box-shadow:0 1px 6px rgba(15,61,62,.06);border:none}
+.ph-date{font-size:12px;font-weight:700;color:#F26A4B}
+.ph-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ph-title strong{color:#0F3D3E}
+.ph-made{font-size:12px;color:#4A7C59;font-weight:600}
+.rc-rail-sep{height:1px;background:#eadfd5;margin:8px 4px}
+.rc-cards-wide{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.rc-prep .rc2-body{gap:6px}
+@media(max-width:900px){.pr-layout{grid-template-columns:1fr}.pr-make{position:static}}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1334,42 +1379,42 @@ body {
   </main>
 
   <!-- ===== PRODUCTION SCREEN (batches: raw ingredients -> derived ingredients) ===== -->
-  <main class="screen production-layout" id="screen-production" style="display:none;">
-    <div class="production-columns">
-      <div class="dash-panel">
-        <h3>Batch Recipes</h3>
-        <p class="empty-msg" style="padding:4px 0 12px;text-align:left;">A batch recipe turns raw ingredients into a new stock item — e.g. Sugar + Water → Sugar Syrup. The actual yield is entered each time you run it, since real output varies.</p>
-        <div id="batchRecipeList"></div>
-
-        <h4 style="margin-top:16px;font-size:14px;">Create New Batch Recipe</h4>
-        <div class="menu-form">
-          <input type="text" id="newBatchName" placeholder="Output name (e.g. Vanilla Syrup)">
-          <select id="newBatchUnit">
-            <option value="ml">ml / L (volume)</option>
-            <option value="g">g / kg (weight)</option>
-            <option value="pcs">pcs (count)</option>
-          </select>
-          <button id="createBatchRecipeBtn" class="btn-checkout">Create Batch Recipe</button>
-        </div>
-      </div>
-
-      <div class="dash-panel">
-        <h3>Run a Batch</h3>
-        <select id="runBatchSelect" style="width:100%;padding:10px;border-radius:8px;border:1px solid #EDE7D9;margin-bottom:10px;"></select>
+  <main class="screen" id="screen-production" style="display:none;">
+    <div class="pr-layout">
+      <aside class="pr-make">
+        <h3>Make a batch</h3>
+        <p class="pr-help">Pick what you made, type how much you really got, and the date. Stock updates automatically.</p>
+        <label class="pr-lbl">What did you make?</label>
+        <select id="runBatchSelect"></select>
         <div id="runBatchRequirements"></div>
-        <div class="stock-add-row" style="margin-top:12px;">
-          <input type="number" id="actualYieldInput" placeholder="Actual yield">
+        <label class="pr-lbl">How much did you get?</label>
+        <div class="pr-yield">
+          <input type="number" id="actualYieldInput" placeholder="Actual amount">
           <select id="actualYieldUnit"></select>
         </div>
-        <label style="display:block;margin-top:12px;font-size:13px;color:#7a6f66;">Date made</label>
-        <input type="date" id="batchDateInput" style="width:100%;padding:10px;border-radius:8px;border:1px solid #EDE7D9;">
-        <button id="runBatchBtn" class="btn-checkout" style="margin-top:10px;">Run Batch & Update Stock</button>
-      </div>
-    </div>
+        <label class="pr-lbl">Date made</label>
+        <input type="date" id="batchDateInput">
+        <button id="runBatchBtn" class="btn-checkout">Save batch &amp; update stock</button>
+      </aside>
 
-    <div class="dash-panel" style="margin-top:16px;">
-      <h3>Batch History</h3>
-      <div id="batchHistoryList"><p class="empty-msg">No batches made yet.</p></div>
+      <section class="pr-main">
+        <div class="pr-head"><h2>Production</h2><span>Liqueurs, infusions, syrups and juices you prepare</span></div>
+        <div id="batchRecipeList"></div>
+        <details class="pr-create">
+          <summary>+ Create a new preparation</summary>
+          <div class="menu-form">
+            <input type="text" id="newBatchName" placeholder="Name (e.g. Vanilla Syrup)">
+            <select id="newBatchUnit">
+              <option value="ml">ml / L (volume)</option>
+              <option value="g">g / kg (weight)</option>
+              <option value="pcs">pcs (count)</option>
+            </select>
+            <button id="createBatchRecipeBtn" class="btn-checkout">Create</button>
+          </div>
+        </details>
+        <h3 class="pr-sec">History - what was made and when</h3>
+        <div id="batchHistoryList"><p class="empty-msg">No batches made yet.</p></div>
+      </section>
     </div>
   </main>
 
@@ -3492,36 +3537,55 @@ function renderBatchRecipeList() {
     return;
   }
 
-  names.forEach(outputName => {
+  const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+  const groupsP = {};
+  names.forEach(n => { const t = prepType(n); (groupsP[t] = groupsP[t] || []).push(n); });
+  typeOrder.forEach(t => {
+    if (!groupsP[t]) return;
+    const gh = document.createElement('div');
+    gh.className = 'pr-group';
+    gh.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : t + (t === 'Syrup' ? 's' : 's')}</span><em>${groupsP[t].length}</em>`;
+    listEl.appendChild(gh);
+    const wrap = document.createElement('div');
+    wrap.className = 'pr-cards';
+    listEl.appendChild(wrap);
+    groupsP[t].forEach(outputName => {
     const outputIng = ingredients[outputName];
     const lines = batchRecipes[outputName];
-
+    const runs = batchLog.filter(b => b.output === outputName).sort((x, y) => String(x.date).localeCompare(String(y.date)));
+    const last = runs.length ? runs[runs.length - 1] : null;
+    const fd = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const stockTxt = outputIng ? fmtAmt(Math.max(outputIng.baseQty, 0), outputIng.baseUnit) : '0';
+    const costTxt = outputIng && outputIng.costPerBase != null ? `Rs. ${outputIng.costPerBase.toFixed(2)} per ${outputIng.baseUnit}` : (effectiveCostPerBase(outputName) ? `about Rs. ${effectiveCostPerBase(outputName).cost.toFixed(2)} per ${outputIng ? outputIng.baseUnit : 'ml'} (estimate)` : 'cost not known yet');
+    const yTxt = expectedYields[outputName] ? `Makes about ${fmtAmt(expectedYields[outputName], outputIng ? outputIng.baseUnit : 'ml')}` : '';
     const card = document.createElement('div');
-    card.className = 'batch-recipe-card';
-
-    const stockText = outputIng
-      ? formatQty(outputIng.baseQty, unitFamily[outputIng.baseUnit]) + (outputIng.costPerBase != null ? ` · Rs. ${outputIng.costPerBase.toFixed(3)}/${outputIng.baseUnit}` : ' · no cost yet')
-      : 'not yet in stock';
-
-    const linesHtml = lines.map((l, idx) => {
-      const ing = ingredients[l.ingredient];
-      return `<div class="batch-ingredient-line"><span>${l.ingredient} — ${l.amount} ${ing ? ing.baseUnit : ''}</span><button class="remove-btn" data-output="${outputName}" data-idx="${idx}">✕</button></div>`;
-    }).join('');
-
+    card.className = 'pr-card';
+    const pills = lines.map(l => { const ing = ingredients[l.ingredient]; return `<span class="pr-pill">${l.ingredient} <b>${l.amount} ${ing ? ing.baseUnit : ''}</b></span>`; }).join('');
+    const editLines = lines.map((l, idx) => { const ing = ingredients[l.ingredient]; return `<div class="batch-ingredient-line"><span>${l.ingredient} - ${l.amount} ${ing ? ing.baseUnit : ''}</span><button class="remove-btn" data-output="${outputName}" data-idx="${idx}">&#10005;</button></div>`; }).join('');
     card.innerHTML = `
-      <div class="batch-recipe-header">
-        <strong>${outputName}</strong>
-        <span class="batch-recipe-stock">${stockText}</span>
-      </div>
-      ${expectedYields[outputName] ? `<div class="batch-ingredient-line" style="color:var(--leaf);"><span>Expected yield about ${formatQty(expectedYields[outputName], unitFamily[outputIng ? outputIng.baseUnit : 'ml'])} (estimate until you run a real batch)</span></div>` : ''}
-      ${linesHtml || '<p class="empty-msg" style="padding:4px 0;">No ingredients added yet.</p>'}
-      <div class="batch-add-ingredient-row">
-        <select class="batch-ing-select" data-output="${outputName}"></select>
-        <input type="number" class="batch-ing-amount" data-output="${outputName}" placeholder="Amount">
-        <button class="batch-ing-add" data-output="${outputName}">Add</button>
-      </div>
-    `;
-    listEl.appendChild(card);
+      <div class="pr-card-top"><strong>${outputName}</strong><span class="pr-stock ${outputIng && outputIng.baseQty > 0 ? '' : 'empty'}">${stockTxt} in stock</span></div>
+      <div class="pr-sub">${costTxt}${yTxt ? ' &middot; ' + yTxt : ''}</div>
+      <div class="pr-sub">${last ? `Last made ${fd(last.date)} &middot; ${last.actualYield} ${last.unit}` : 'Not made yet'}</div>
+      <div class="pr-pills">${pills || '<span class="empty-msg">No ingredients yet</span>'}</div>
+      <div class="pr-actions">
+        <button class="pr-make-btn" data-output="${outputName}">Make this</button>
+        <details class="pr-edit"><summary>Edit recipe</summary>
+          ${editLines}
+          <div class="batch-add-ingredient-row">
+            <select class="batch-ing-select" data-output="${outputName}"></select>
+            <input type="number" class="batch-ing-amount" data-output="${outputName}" placeholder="Amount">
+            <button class="batch-ing-add" data-output="${outputName}">Add</button>
+          </div>
+        </details>
+      </div>`;
+    card.querySelector('.pr-make-btn').onclick = () => {
+      document.getElementById('runBatchSelect').value = outputName;
+      renderRunBatchRequirements();
+      const mk = document.querySelector('.pr-make'); if (mk && mk.scrollIntoView) mk.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const yi = document.getElementById('actualYieldInput'); if (yi && yi.focus) yi.focus();
+    };
+    wrap.appendChild(card);
+    });
   });
 
   // Populate each card's ingredient picker with raw ingredients (excluding the output itself, and excluding other batch-output ingredients that aren't relevant — keep it simple: allow any ingredient except itself).
@@ -3738,14 +3802,18 @@ function renderBatchHistory() {
     listEl.innerHTML = '<p class="empty-msg">No batches made yet.</p>';
     return;
   }
-  [...batchLog].reverse().forEach(b => {
+  [...batchLog].sort((x, y) => String(y.date).localeCompare(String(x.date))).forEach(b => {
     const row = document.createElement('div');
     row.className = 'batch-history-row';
     const date = new Date(b.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    const used = (b.inputs || []).map(i => `${i.ingredient} ${i.amount} ${ingredients[i.ingredient] ? ingredients[i.ingredient].baseUnit : ''}`).join(', ');
+    const used = (b.inputs || []).map(i => `<span class="pr-pill">${i.ingredient} <b>${i.amount} ${ingredients[i.ingredient] ? ingredients[i.ingredient].baseUnit : ''}</b></span>`).join('');
     row.innerHTML = `
-      <span><strong>${b.output}</strong> &mdash; made ${b.actualYield} ${b.unit} on <strong>${date}</strong><br>
-      <span class="bh-meta">Used: ${used}<br>Cost: Rs. ${b.totalCost.toFixed(0)} &middot; Rs. ${b.costPerBase.toFixed(3)} per ${b.unit}</span></span>
+      <div class="ph-date">${date}</div>
+      <div class="ph-body">
+        <div class="ph-title"><span class="alx-tag">${prepType(b.output)}</span><strong>${b.output}</strong><span class="ph-made">made ${b.actualYield} ${b.unit}</span></div>
+        <div class="pr-pills">${used}</div>
+        <div class="pr-sub">Cost Rs. ${b.totalCost.toFixed(0)} &middot; Rs. ${b.costPerBase.toFixed(2)} per ${b.unit}</div>
+      </div>
       <button class="si-cost-btn bh-date-btn">Change date</button>
     `;
     row.querySelector('.bh-date-btn').onclick = () => {
@@ -4408,7 +4476,7 @@ function renderRecipesScreen() {
   const grid = document.getElementById('rcGrid');
   rail.innerHTML = ''; head.innerHTML = ''; grid.innerHTML = '';
   const cats = rcCategories();
-  if (cats.indexOf(rcFilter) < 0) rcFilter = cats[0];
+  if (cats.indexOf(rcFilter) < 0 && rcFilter !== '__prep') rcFilter = cats[0];
   cats.forEach(c => {
     const n = (menu[c] || []).length;
     const b = document.createElement('button');
@@ -4417,6 +4485,10 @@ function renderRecipesScreen() {
     b.onclick = () => { rcFilter = c; renderRecipesScreen(); };
     rail.appendChild(b);
   });
+  { const sep = document.createElement('div'); sep.className = 'rc-rail-sep'; rail.appendChild(sep);
+    const pb = document.createElement('button'); pb.className = 'rc-rail-btn' + (rcFilter === '__prep' ? ' active' : '');
+    pb.innerHTML = `<span>Preparations</span><em>${Object.keys(batchRecipes).length}</em>`; pb.onclick = () => { rcFilter = '__prep'; renderRecipesScreen(); }; rail.appendChild(pb); }
+  if (rcFilter === '__prep') { renderPrepSection(rail, head, grid); return; }
   const items = menu[rcFilter] || [];
   head.innerHTML = `<div class="rc-sec-title"><h3>${rcFilter}</h3><span>${items.length} ${items.length === 1 ? 'item' : 'items'}</span></div>
     <div class="rc-head-btns">${rcFilter === 'Food' ? '<button class="rc-add-here" id="rcAddPack">+ Bought-in pack (cake, brownie...)</button>' : ''}<button class="rc-add-here" id="rcAddHere">+ ${rcFilter === 'Food' ? 'Cooked dish / dinner (with ingredients)' : 'Add to ' + rcFilter}</button></div>`;
@@ -4449,6 +4521,43 @@ function renderRecipesScreen() {
     }
     const row = document.createElement('div'); row.className = 'rc-cards';
     groups[g].forEach(it => row.appendChild(recipeCard(rcFilter, it)));
+    grid.appendChild(row);
+  });
+}
+
+
+function renderPrepSection(rail, head, grid) {
+  const names = Object.keys(batchRecipes);
+  head.innerHTML = `<div class="rc-sec-title"><h3>Preparations</h3><span>${names.length} recipes - liqueurs, infusions, syrups, juices</span></div>
+    <button class="rc-add-here" id="rcOpenProd">Open Production</button>`;
+  document.getElementById('rcOpenProd').onclick = () => showScreen('production');
+  const order = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+  const groups = {};
+  names.forEach(n => { const t = prepType(n); (groups[t] = groups[t] || []).push(n); });
+  const fd = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  order.forEach(t => {
+    if (!groups[t]) return;
+    const hd = document.createElement('div'); hd.className = 'rc-group-title';
+    hd.innerHTML = `<span>${t === 'Batch' ? 'Other' : t + 's'}</span><em>${groups[t].length}</em>`;
+    grid.appendChild(hd);
+    const row = document.createElement('div'); row.className = 'rc-cards rc-cards-wide';
+    groups[t].forEach(n => {
+      const ing = ingredients[n];
+      const lines = batchRecipes[n];
+      const runs = batchLog.filter(b => b.output === n).sort((x, y) => String(x.date).localeCompare(String(y.date)));
+      const last = runs.length ? runs[runs.length - 1] : null;
+      const e = effectiveCostPerBase(n);
+      const per = ing && ing.costPerBase != null ? ing.costPerBase : (e ? e.cost : null);
+      const alc = (() => { const c = rawContent(n); let ml = 0; if (c) Object.keys(c).forEach(k => { if (getCategory(k) === 'Alcohol') ml += c[k]; }); return ml; })();
+      const card = document.createElement('div'); card.className = 'rc2-card rc-prep';
+      card.innerHTML = `<div class="rc2-body">
+        <h4>${n}</h4>
+        <div class="rc2-priceline"><b>${per != null ? 'Rs. ' + per.toFixed(2) + ' / ' + (ing ? ing.baseUnit : 'ml') : 'cost ?'}</b><span class="rc2-margin">${ing ? fmtAmt(Math.max(ing.baseQty, 0), ing.baseUnit) : '0'} in stock</span></div>
+        <div class="rc2-meta">${last ? 'Last made ' + fd(last.date) + ' - ' + last.actualYield + ' ' + last.unit : 'Not made yet'}${alc > 0 ? ' &middot; ' + (alc * 100).toFixed(0) + ' ml alcohol per 100 ml' : ''}</div>
+        <div class="rc-lines">${lines.map(l => `<div class="rc-line"><span>${l.ingredient}</span><b>${l.amount} ${ingredients[l.ingredient] ? ingredients[l.ingredient].baseUnit : ''}</b></div>`).join('')}</div>
+        </div>`;
+      row.appendChild(card);
+    });
     grid.appendChild(row);
   });
 }
