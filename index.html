@@ -4043,9 +4043,9 @@ function renderAlcoholScreen() {
     const pct = v => Math.max(v / total * 100, 0).toFixed(1);
     const seg = [
       ['In bottle', inBottle, '#0F3D3E'],
-      ['Made into drinks (still in stock)', inPrepared, '#F26A4B'],
+      ['In prepared drinks', inPrepared, '#F26A4B'],
       ['Sold', sold, '#4A7C59'],
-      ['Spilled / not counted', other, '#B9B2AA']
+      ['Spilled / unaccounted', other, '#B9B2AA']
     ];
     const usedIn = [];
     Object.keys(batchRecipes).forEach(b => batchRecipes[b].forEach(l => { if (l.ingredient === name) usedIn.push(`${b} - ${l.amount} ${ub} per batch`); }));
