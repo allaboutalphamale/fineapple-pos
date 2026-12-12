@@ -1307,7 +1307,7 @@ const EXAMPLE_BATCH_RECIPES = {
 // ---------- Starter data: real bills (4-11 Dec 2026) + the Biriyani cocktail recipe ----------
 // Applied ONCE (guarded by a version flag) and only adds what doesn't exist yet, so nothing
 // you've entered is touched and deleting something won't bring it back.
-const STARTER_VERSION = 6;
+const STARTER_VERSION = 7;
 
 // Ingredients named in the recipe that no bill covers yet (no cost until you add one).
 const STARTER_PLACEHOLDER_INGREDIENTS = [
@@ -1433,15 +1433,13 @@ const STARTER_BATCH_RECIPES = {
   "Coconut Liqueur": { unit: 'ml', lines: [
     { ingredient: "Coconut Rum Infusion", amount: 100 }, { ingredient: "Sugar", amount: 22.4 }, { ingredient: "Coconut Water", amount: 48 }
   ]},
-  "Milk Washed Brandy": { unit: 'ml', lines: [
-    { ingredient: "Milk", amount: 100 }, { ingredient: "Ritz Brandy", amount: 106 },
-    { ingredient: "Citric Acid", amount: 0.21 }, { ingredient: "Water", amount: 3.3 }
-  ]},
-  "Citrus Sugar": { unit: 'g', lines: [
-    { ingredient: "Sugar", amount: 100 }, { ingredient: "Lemon Peel", amount: 3 }, { ingredient: "Orange Peel", amount: 3 }
-  ]},
   "Milk Liqueur": { unit: 'ml', lines: [
-    { ingredient: "Milk Washed Brandy", amount: 150 }, { ingredient: "Citrus Sugar", amount: 100 }
+    { ingredient: "Milk", amount: 100 }, { ingredient: "Ritz Brandy", amount: 106 },
+    { ingredient: "Citric Acid", amount: 0.21 }, { ingredient: "Water", amount: 3.3 }, { ingredient: "Sugar", amount: 100 }
+  ]},
+  "Arrack Milk Liqueur": { unit: 'ml', lines: [
+    { ingredient: "Milk", amount: 100 }, { ingredient: "Rockland ES Halmilla Vats Brown Arrack", amount: 106 },
+    { ingredient: "Citric Acid", amount: 0.21 }, { ingredient: "Water", amount: 3.3 }, { ingredient: "Sugar", amount: 100 }
   ]},
   "Orange Juice": { unit: 'ml', lines: [
     { ingredient: "Orange", amount: 750 }
@@ -1457,7 +1455,7 @@ const STARTER_EXPECTED_YIELDS = {
   "Sugar Syrup": 1650, "Brown Arrack Infusion": 475, "White Arrack Infusion": 450,
   "Biryani Spice Tincture": 95, "Pineapple Juice": 480, "Lime Juice": 350, "Biriyani Cocktail Mix": 1500,
   "Sugar Syrup 1:1": 150, "Kithul Syrup 1:1": 170, "Coconut Rum Infusion": 500, "Coconut Liqueur": 160,
-  "Milk Washed Brandy": 150, "Citrus Sugar": 106, "Milk Liqueur": 210, "Orange Juice": 375, "Orange Liqueur": 1000
+  "Milk Liqueur": 137, "Arrack Milk Liqueur": 100, "Orange Juice": 375, "Orange Liqueur": 1000
 };
 
 // Per-cocktail recipe: 150 ml mix + a few drops (1 drop ~ 0.05 ml).
@@ -3549,6 +3547,47 @@ function renameIngredientEverywhere(oldName, newName) {
   saveIngredients(); savePurchases(); saveRecipes(); saveBatchRecipes(); saveBatchLog(); saveExpectedYields();
 }
 
+
+// v7: Kalana's two real milk-liqueur batches made on/before 12 Dec 2026 (brandy version 137, brown-arrack version 100).
+function seedMilkLiqueurRuns() {
+  const defs = [
+    { id: 'seed-milk-brandy', output: 'Milk Liqueur', yieldMl: 137 },
+    { id: 'seed-milk-arrack', output: 'Arrack Milk Liqueur', yieldMl: 100 }
+  ];
+  // Replace the earlier 2-step milk liqueur set-up with the one-step recipes that match how it was really made.
+  Object.keys(STARTER_BATCH_RECIPES).forEach(n => {
+    if (n === 'Milk Liqueur' || n === 'Arrack Milk Liqueur') {
+      if (!batchLog.some(b => b.output === n)) batchRecipes[n] = STARTER_BATCH_RECIPES[n].lines.map(l => Object.assign({}, l));
+    }
+  });
+  ['Milk Washed Brandy', 'Citrus Sugar'].forEach(n => {
+    if (!batchLog.some(b => b.output === n || (b.inputs || []).some(i => i.ingredient === n))) {
+      delete batchRecipes[n]; delete expectedYields[n];
+      if (ingredients[n] && ingredients[n].baseQty === 0) delete ingredients[n];
+    }
+  });
+  defs.forEach(d => {
+    if (batchLog.some(b => b.id === d.id)) return;
+    const lines = batchRecipes[d.output];
+    if (!lines) return;
+    let totalCost = 0;
+    lines.forEach(l => {
+      const ing = ingredients[l.ingredient];
+      if (!ing) return;
+      if (ing.costPerBase != null) totalCost += l.amount * ing.costPerBase;
+      ing.baseQty -= l.amount;
+    });
+    if (!ingredients[d.output]) ingredients[d.output] = { baseQty: 0, baseUnit: 'ml', minLevel: null, costPerBase: null };
+    const out = ingredients[d.output];
+    const oldValue = out.costPerBase != null ? out.baseQty * out.costPerBase : 0;
+    out.baseQty += d.yieldMl;
+    out.costPerBase = (oldValue + totalCost) / out.baseQty;
+    batchLog.push({ id: d.id, date: new Date().toISOString(), output: d.output, actualYield: d.yieldMl, unit: 'ml',
+      totalCost: totalCost, costPerBase: totalCost / d.yieldMl, inputs: lines.map(l => ({ ingredient: l.ingredient, amount: l.amount })) });
+  });
+  saveBatchRecipes(); saveBatchLog(); saveIngredients(); saveExpectedYields();
+}
+
 // One-time load of the starter data (real bills + the Biriyani cocktail recipe). Never crashes the app.
 function applyStarterData() {
   let version = 0;
@@ -3623,6 +3662,7 @@ function applyStarterData() {
   });
 
   saveIngredients(); saveBatchRecipes(); saveExpectedYields(); saveRecipes(); saveMenu(); savePurchases();
+  seedMilkLiqueurRuns();
   localStorage.setItem(SEED_VERSION_KEY, String(STARTER_VERSION));
 }
 
