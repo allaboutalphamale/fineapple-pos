@@ -903,6 +903,18 @@ body {
 .alx-sold{background:#fff;border-radius:18px;padding:18px;margin-top:18px;box-shadow:0 3px 14px rgba(15,61,62,.09)}
 .alx-sold h3{margin:0 0 8px;color:#0F3D3E}
 
+.alx-sec{margin:14px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:#F26A4B;font-weight:700;border-bottom:1px solid #f0e8e0;padding-bottom:3px}
+.alx-line small{color:#8a7f76;font-size:11px}
+.alx-line span:last-child{text-align:right}
+.alx-run{background:#FDF4ED;border-radius:10px;padding:8px 10px;margin:6px 0}
+.alx-run-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.alx-run-top strong{color:#0F3D3E;font-size:14px}
+.alx-date{margin-left:auto;font-size:12px;color:#8a7f76}
+.alx-tag{background:#0F3D3E;color:#fff;font-size:10px;text-transform:uppercase;letter-spacing:.5px;border-radius:8px;padding:2px 7px}
+.alx-run-sub{font-size:12px;color:#5a5047;margin-top:4px}
+.batch-history-row{gap:10px}
+.bh-date-btn{flex-shrink:0;align-self:center}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1214,6 +1226,8 @@ body {
           <input type="number" id="actualYieldInput" placeholder="Actual yield">
           <select id="actualYieldUnit"></select>
         </div>
+        <label style="display:block;margin-top:12px;font-size:13px;color:#7a6f66;">Date made</label>
+        <input type="date" id="batchDateInput" style="width:100%;padding:10px;border-radius:8px;border:1px solid #EDE7D9;">
         <button id="runBatchBtn" class="btn-checkout" style="margin-top:10px;">Run Batch & Update Stock</button>
       </div>
     </div>
@@ -3308,6 +3322,8 @@ document.getElementById('settleWholeTableBtn').addEventListener('click', () => {
 // ================= PRODUCTION (BATCHES) SCREEN =================
 
 function renderProductionScreen() {
+  const bd = document.getElementById('batchDateInput');
+  if (bd && !bd.value) bd.value = todayStr();
   renderBatchRecipeList();
   renderRunBatchSelect();
 }
@@ -3525,7 +3541,7 @@ document.getElementById('runBatchBtn').addEventListener('click', () => {
 
   batchLog.push({
     id: Date.now().toString(),
-    date: new Date().toISOString(),
+    date: dateInputToIso(document.getElementById('batchDateInput').value),
     output: name,
     actualYield: yieldAmount,
     unit: yieldUnit,
@@ -3541,6 +3557,25 @@ document.getElementById('runBatchBtn').addEventListener('click', () => {
   renderProductionScreen();
 });
 
+
+// "2026-12-10" -> ISO at midday local time (so the date never slips a day). Empty -> now.
+function dateInputToIso(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date().toISOString();
+  const p = v.split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2], 12, 0, 0).toISOString();
+}
+function isoToDateInput(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function prepType(name) {
+  if (/liqueur|liquor/i.test(name)) return 'Liqueur';
+  if (/infusion|tincture/i.test(name)) return 'Infusion';
+  if (/syrup/i.test(name)) return 'Syrup';
+  return 'Batch';
+}
+
 function renderBatchHistory() {
   const listEl = document.getElementById('batchHistoryList');
   listEl.innerHTML = '';
@@ -3551,11 +3586,20 @@ function renderBatchHistory() {
   [...batchLog].reverse().forEach(b => {
     const row = document.createElement('div');
     row.className = 'batch-history-row';
-    const date = new Date(b.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const date = new Date(b.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const used = (b.inputs || []).map(i => `${i.ingredient} ${i.amount} ${ingredients[i.ingredient] ? ingredients[i.ingredient].baseUnit : ''}`).join(', ');
     row.innerHTML = `
-      <span><strong>${b.output}</strong> — ${b.actualYield} ${b.unit}<br><span class="bh-meta">${date} · Cost: Rs. ${b.totalCost.toFixed(0)}</span></span>
-      <span>Rs. ${b.costPerBase.toFixed(3)}/unit</span>
+      <span><strong>${b.output}</strong> &mdash; made ${b.actualYield} ${b.unit} on <strong>${date}</strong><br>
+      <span class="bh-meta">Used: ${used}<br>Cost: Rs. ${b.totalCost.toFixed(0)} &middot; Rs. ${b.costPerBase.toFixed(3)} per ${b.unit}</span></span>
+      <button class="si-cost-btn bh-date-btn">Change date</button>
     `;
+    row.querySelector('.bh-date-btn').onclick = () => {
+      const v = prompt('Date this batch was made (YYYY-MM-DD, e.g. 2026-12-10):', isoToDateInput(b.date));
+      if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return;
+      b.date = dateInputToIso(v.trim());
+      saveBatchLog();
+      renderBatchHistory();
+    };
     listEl.appendChild(row);
   });
 }
@@ -4042,7 +4086,7 @@ function renderAlcoholScreen() {
     const other = Math.max(total - inBottle - inPrepared - sold, 0);
     const pct = v => Math.max(v / total * 100, 0).toFixed(1);
     const seg = [
-      ['In bottle', inBottle, '#0F3D3E'],
+      ['Raw, unused', inBottle, '#0F3D3E'],
       ['In prepared drinks', inPrepared, '#F26A4B'],
       ['Sold', sold, '#4A7C59'],
       ['Spilled / unaccounted', other, '#B9B2AA']
@@ -4051,25 +4095,51 @@ function renderAlcoholScreen() {
     Object.keys(batchRecipes).forEach(b => batchRecipes[b].forEach(l => { if (l.ingredient === name) usedIn.push(`${b} - ${l.amount} ${ub} per batch`); }));
     Object.keys(recipes).forEach(m => recipes[m].forEach(l => { if (l.ingredient === name) usedIn.push(`${m} (cocktail) - ${l.amount} ${ub} each`); }));
 
+    // Cocktails (menu items) that contain this spirit, directly or via a prepared batch
+    const cocktails = [];
+    Object.keys(menu).forEach(cat => menu[cat].forEach(item => {
+      const rl = recipes[item.name]; if (!rl) return;
+      let ml = 0, serves = null;
+      rl.forEach(l => {
+        if (l.ingredient === name) { ml += l.amount; serves = Math.floor(inBottle / l.amount); }
+        else {
+          const pc = prepared.find(p => p.name === l.ingredient);
+          if (pc && pc.content[name]) { ml += pc.content[name] * l.amount; serves = Math.floor(Math.max(ingredients[l.ingredient].baseQty, 0) / l.amount); }
+        }
+      });
+      if (ml > 0) {
+        let sold = 0; orders.forEach(o => (o.items || []).forEach(it => { if (it.name === item.name) sold += it.qty; }));
+        cocktails.push({ name: item.name, ml: ml, serves: serves, sold: sold });
+      }
+    }));
+    // Each batch made with it: date, type, amount, what was made, and how much of that is left
+    const runs = batchUse.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const fmtD = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
     const card = document.createElement('div');
     card.className = 'alx-card';
     card.innerHTML = `
       <div class="alx-card-top">
         <div><div class="alx-name">${name}</div><div class="alx-bought">Bought ${fmtAmt(bought, ub)} &middot; ${fmtRs(boughtRs)}</div></div>
-        <div class="alx-big"><strong>${fmtAmt(inBottle, ub)}</strong><span>in the bottle</span></div>
+        <div class="alx-big"><strong>${fmtAmt(inBottle, ub)}</strong><span>raw, not used yet</span></div>
       </div>
       <div class="alx-bar">${seg.map(g => g[1] > 0 ? `<i style="width:${pct(g[1])}%;background:${g[2]}" title="${g[0]}"></i>` : '').join('')}</div>
       <div class="alx-legend">${seg.map(g => `<div><b style="background:${g[2]}"></b><span>${g[0]}</span><strong>${fmtAmt(g[1], ub)}</strong></div>`).join('')}</div>
-      ${madeInto.length ? `<div class="alx-made"><span>Made into</span>${madeInto.map(m => `<em>${m}</em>`).join('')}</div>` : '<div class="alx-made alx-none">Not used in any batch yet</div>'}
-      <details><summary>Purchases by date</summary>
-        ${buys.map(b => `<div class="alx-line"><span>${shortDate(b.date)} &middot; ${b.supplier || '-'}</span><span>${fmtAmt(b.base, ub)} &middot; ${fmtRs(b.total)}</span></div>`).join('') || '<p class="empty-msg">None recorded.</p>'}
-      </details>
-      <details><summary>Batches made with it</summary>
-        ${batchUse.map(b => `<div class="alx-line"><span>${shortDate(b.date)} &middot; ${b.output}</span><span>${fmtAmt(b.amount, ub)}</span></div>`).join('') || '<p class="empty-msg">No batch yet.</p>'}
-      </details>
-      <details><summary>Recipes that use it</summary>
-        ${usedIn.map(u => `<div class="alx-line"><span>${u}</span></div>`).join('') || '<p class="empty-msg">None yet.</p>'}
-      </details>
+
+      <div class="alx-sec">Bought (by date)</div>
+      ${buys.map(b => `<div class="alx-line"><span>${fmtD(b.date)} &middot; ${b.supplier || '-'}</span><span>${fmtAmt(b.base, ub)} &middot; ${fmtRs(b.total)}</span></div>`).join('') || '<p class="empty-msg">None recorded.</p>'}
+
+      <div class="alx-sec">Used in preparations</div>
+      ${runs.map(r => {
+        const pr = ingredients[r.output];
+        const run = batchLog.find(b => b.output === r.output && b.date === r.date);
+        return `<div class="alx-run"><div class="alx-run-top"><span class="alx-tag">${prepType(r.output)}</span><strong>${r.output}</strong><span class="alx-date">${fmtD(r.date)}</span></div>
+          <div class="alx-run-sub">Used <b>${fmtAmt(r.amount, ub)}</b> of ${name}${run ? ` &rarr; made ${run.actualYield} ${run.unit}` : ''}${pr ? ` &middot; <b>${fmtAmt(Math.max(pr.baseQty, 0), pr.baseUnit)} left</b> of ${r.output}` : ''}</div></div>`;
+      }).join('') || '<p class="empty-msg">No preparation yet. Run one in Production and pick the date.</p>'}
+
+      <div class="alx-sec">Cocktails with ${name}</div>
+      ${cocktails.map(c => `<div class="alx-line"><span><strong>${c.name}</strong><br><small>${c.ml.toFixed(1)} ${ub} of ${name} per drink</small></span><span>${c.serves != null ? c.serves + ' drinks possible' : ''}<br><small>${c.sold} sold</small></span></div>`).join('') || '<p class="empty-msg">Not in a cocktail recipe yet.</p>'}
+      ${usedIn.length ? `<details><summary>All recipes using it</summary>${usedIn.map(u => `<div class="alx-line"><span>${u}</span></div>`).join('')}</details>` : ''}
       <button class="alx-btn" data-name="${name}">Record spill / adjust</button>
     `;
     card.querySelector('.alx-btn').onclick = () => {
