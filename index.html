@@ -1438,6 +1438,9 @@ body {
   </div>
 
   <script>
+// If the chart library can't load (no internet), keep everything else working.
+if (typeof Chart === 'undefined') { window.Chart = function () { this.destroy = function () {}; this.update = function () {}; }; }
+
 // ===== FINEAPPLE POS =====
 
 const MENU_KEY = 'fineapple_menu';
@@ -4731,6 +4734,47 @@ try {
     localStorage.setItem('fineapple_seed_kithul', '1');
   }
 } catch (e) { console.error(e); }
+
+
+// ===== Record the batches Kalana actually made on 12 Dec 2026 (provisional yields until he gives the real ones) =====
+function logSeedRun(id, output, yieldMl) {
+  if (batchLog.some(b => b.id === id)) return;
+  const lines = batchRecipes[output];
+  if (!lines) return;
+  let totalCost = 0;
+  lines.forEach(l => {
+    const ing = ingredients[l.ingredient];
+    if (!ing) return;
+    // peels etc. are free by-products of fruit already used - give exactly what is needed so stock never goes negative
+    if (ing.costPerBase === 0 && /peel/i.test(l.ingredient) && ing.baseQty < l.amount) ing.baseQty = l.amount;
+    if (ing.costPerBase != null) totalCost += l.amount * ing.costPerBase;
+    ing.baseQty -= l.amount;
+  });
+  if (!ingredients[output]) ingredients[output] = { baseQty: 0, baseUnit: 'ml', minLevel: null, costPerBase: null };
+  const out = ingredients[output];
+  const oldValue = out.costPerBase != null ? out.baseQty * out.costPerBase : 0;
+  out.baseQty += yieldMl;
+  out.costPerBase = (oldValue + totalCost) / out.baseQty;
+  batchLog.push({ id: id, date: new Date().toISOString(), output: output, actualYield: yieldMl, unit: 'ml',
+    totalCost: totalCost, costPerBase: totalCost / yieldMl, inputs: lines.map(l => ({ ingredient: l.ingredient, amount: l.amount })) });
+}
+function seedTestingRuns() {
+  const FLAG = 'fineapple_seed_runs1';
+  try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+  if (!batchRecipes['Orange Juice'] || !batchRecipes['Orange Liqueur']) return;
+  // stock that was used but never entered: the free mango and the kithul bottle (assumed one 750 ml bottle at Rs 2,500)
+  recordPurchase({ date: todayStr(), supplier: 'Shop (free)', billNo: '', kind: 'ingredient', item: 'Mango', qty: 400, unit: 'g', total: 0, category: '', note: 'Free from the shop - price to be added' });
+  recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: 'Kithul Syrup', qty: 750, unit: 'ml', total: 2500, category: '', note: 'Assumed 1 bottle 750 ml at Rs 2,500 - confirm date' });
+  logSeedRun('seed-fruit-rum', 'Fruit Cocktail (fruit rum)', 480);
+  logSeedRun('seed-kiri-pani', 'Kiri Pani', 300);
+  logSeedRun('seed-watalappan', 'Watalappan', 300);
+  logSeedRun('seed-arrack-sour', 'Arrack Sour', 400);
+  logSeedRun('seed-orange-juice', 'Orange Juice', 375);
+  logSeedRun('seed-orange-liqueur', 'Orange Liqueur', 1000);
+  saveIngredients(); saveBatchLog(); savePurchases();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedTestingRuns(); } catch (e) { console.error(e); }
 
 </script>
 </body>
