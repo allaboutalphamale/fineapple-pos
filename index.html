@@ -865,6 +865,44 @@ body {
 .si-ledger{display:block;font-size:12px;color:#555;margin-top:3px}
 .si-inside{color:#4A7C59;font-weight:600}
 
+/* ===== Alcohol tab (new look) ===== */
+#screen-alcohol{background:#FDF4ED}
+.alx-title{display:flex;align-items:baseline;gap:12px;margin:2px 0 14px;flex-wrap:wrap}
+.alx-title h2{margin:0;font-size:28px;color:#0F3D3E;letter-spacing:-.5px}
+.alx-title span{color:#7a6f66;font-size:14px}
+.alx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.alx-tile{background:#fff;border-radius:14px;padding:14px 16px;border-top:5px solid #F26A4B;box-shadow:0 2px 10px rgba(15,61,62,.07);display:flex;flex-direction:column;gap:2px}
+.alx-tile-label{font-size:12px;color:#7a6f66;text-transform:uppercase;letter-spacing:.6px}
+.alx-tile strong{font-size:24px;color:#0F3D3E}
+.alx-tile-sub{font-size:12px;color:#9a8f86}
+.alx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.alx-card{background:#fff;border-radius:18px;padding:18px;box-shadow:0 3px 14px rgba(15,61,62,.09)}
+.alx-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.alx-name{font-size:17px;font-weight:700;color:#0F3D3E;line-height:1.25}
+.alx-bought{font-size:12px;color:#8a7f76;margin-top:3px}
+.alx-big{text-align:right;flex-shrink:0}
+.alx-big strong{display:block;font-size:28px;line-height:1;color:#F26A4B}
+.alx-big span{font-size:11px;color:#8a7f76;text-transform:uppercase;letter-spacing:.5px}
+.alx-bar{display:flex;height:16px;border-radius:10px;overflow:hidden;background:#efe7df;margin:16px 0 12px}
+.alx-bar i{display:block;height:100%}
+.alx-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-bottom:12px}
+.alx-legend div{display:grid;grid-template-columns:10px 1fr;column-gap:7px;align-items:center;font-size:12px;color:#6b6259}
+.alx-legend b{width:10px;height:10px;border-radius:50%;grid-row:1}
+.alx-legend strong{grid-column:2;font-size:15px;color:#0F3D3E}
+.alx-made{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#FDF4ED;border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.alx-made span{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#8a7f76;margin-right:2px}
+.alx-made em{font-style:normal;font-size:12px;background:#F26A4B;color:#fff;border-radius:12px;padding:3px 10px}
+.alx-none{color:#9a8f86;font-size:12px}
+.alx-card details{border-top:1px solid #f0e8e0;padding:6px 0}
+.alx-card summary{cursor:pointer;font-size:13px;font-weight:600;color:#4A7C59;list-style:none}
+.alx-card summary::before{content:"+ ";color:#F26A4B}
+.alx-card details[open] summary::before{content:"- "}
+.alx-line{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px;color:#4a423b;border-bottom:1px dashed #f0e8e0}
+.alx-btn{margin-top:10px;width:100%;border:1.5px solid #0F3D3E;background:transparent;color:#0F3D3E;border-radius:10px;padding:9px;font-weight:600;cursor:pointer}
+.alx-btn:hover{background:#0F3D3E;color:#fff}
+.alx-sold{background:#fff;border-radius:18px;padding:18px;margin-top:18px;box-shadow:0 3px 14px rgba(15,61,62,.09)}
+.alx-sold h3{margin:0 0 8px;color:#0F3D3E}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1310,7 +1348,7 @@ const EXAMPLE_BATCH_RECIPES = {
 // ---------- Starter data: real bills (4-11 Dec 2026) + the Biriyani cocktail recipe ----------
 // Applied ONCE (guarded by a version flag) and only adds what doesn't exist yet, so nothing
 // you've entered is touched and deleting something won't bring it back.
-const STARTER_VERSION = 7;
+const STARTER_VERSION = 8;
 
 // Ingredients named in the recipe that no bill covers yet (no cost until you add one).
 const STARTER_PLACEHOLDER_INGREDIENTS = [
@@ -1437,11 +1475,11 @@ const STARTER_BATCH_RECIPES = {
     { ingredient: "Coconut Rum Infusion", amount: 100 }, { ingredient: "Sugar", amount: 22.4 }, { ingredient: "Coconut Water", amount: 48 }
   ]},
   "Milk Liqueur": { unit: 'ml', lines: [
-    { ingredient: "Milk", amount: 100 }, { ingredient: "Ritz Brandy", amount: 106 },
+    { ingredient: "Milk", amount: 100 }, { ingredient: "Ritz Brandy", amount: 100 },
     { ingredient: "Citric Acid", amount: 0.21 }, { ingredient: "Water", amount: 3.3 }, { ingredient: "Sugar", amount: 100 }
   ]},
   "Arrack Milk Liqueur": { unit: 'ml', lines: [
-    { ingredient: "Milk", amount: 100 }, { ingredient: "Rockland ES Halmilla Vats Brown Arrack", amount: 106 },
+    { ingredient: "Milk", amount: 100 }, { ingredient: "Rockland ES Halmilla Vats Brown Arrack", amount: 100 },
     { ingredient: "Citric Acid", amount: 0.21 }, { ingredient: "Water", amount: 3.3 }, { ingredient: "Sugar", amount: 100 }
   ]},
   "Orange Juice": { unit: 'ml', lines: [
@@ -3629,11 +3667,38 @@ function seedMilkLiqueurRuns() {
   saveBatchRecipes(); saveBatchLog(); saveIngredients(); saveExpectedYields();
 }
 
+
+// v8: the milk liqueurs used 100 (not 106) of spirit - correct recipes, the two logged runs, stock and cost.
+function fixMilkLiqueurSpirit() {
+  [['Milk Liqueur', 'Ritz Brandy', 'seed-milk-brandy'], ['Arrack Milk Liqueur', 'Rockland ES Halmilla Vats Brown Arrack', 'seed-milk-arrack']].forEach(a => {
+    const lines = batchRecipes[a[0]];
+    if (lines) lines.forEach(l => { if (l.ingredient === a[1] && l.amount === 106) l.amount = 100; });
+    const run = batchLog.find(b => b.id === a[2]);
+    if (!run) return;
+    run.inputs.forEach(i => {
+      if (i.ingredient === a[1] && i.amount === 106) {
+        i.amount = 100;
+        if (ingredients[a[1]]) {
+          const c = ingredients[a[1]].costPerBase || 0;
+          ingredients[a[1]].baseQty += 6;
+          run.totalCost -= 6 * c;
+        }
+      }
+    });
+    run.costPerBase = run.totalCost / run.actualYield;
+    const out = ingredients[a[0]];
+    if (out && out.baseQty > 0 && run.actualYield === out.baseQty) out.costPerBase = run.costPerBase;
+  });
+  saveBatchRecipes(); saveBatchLog(); saveIngredients();
+}
+
 // One-time load of the starter data (real bills + the Biriyani cocktail recipe). Never crashes the app.
 function applyStarterData() {
   let version = 0;
   try { version = Number(localStorage.getItem(SEED_VERSION_KEY)) || 0; } catch (e) { version = 0; }
   if (version >= STARTER_VERSION) return;
+
+  if (version === 7) { try { fixMilkLiqueurSpirit(); } catch (e) { console.error(e); } localStorage.setItem(SEED_VERSION_KEY, String(STARTER_VERSION)); return; }
 
   // v5: use the real bottle name for the white rum (rename everywhere, keep stock/cost/history).
   renameIngredientEverywhere('White Rum', 'Rockland White Rum');
@@ -3919,38 +3984,33 @@ function renderAlcoholScreen() {
   sumEl.innerHTML = ''; listEl.innerHTML = '';
   const orders = getSavedOrders();
 
-  // ----- Money balance -----
+  // ----- Money tiles -----
   let ingSpent = 0, assetSpent = 0, alcSpent = 0;
   purchases.forEach(p => {
     if (p.kind === 'asset') assetSpent += p.total;
     else { ingSpent += p.total; if (getCategory(p.item) === 'Alcohol' && !batchRecipes[p.item]) alcSpent += p.total; }
   });
-  let revenue = 0, compCount = 0;
-  orders.forEach(o => { revenue += (o.revenue != null ? o.revenue : o.total) || 0; if (o.paymentMethod === 'Complimentary') compCount++; });
+  let revenue = 0;
+  orders.forEach(o => { revenue += (o.revenue != null ? o.revenue : o.total) || 0; });
   let stockValue = 0;
   Object.keys(ingredients).forEach(n => { const g = ingredients[n]; if (g.costPerBase != null && g.baseQty > 0) stockValue += g.baseQty * g.costPerBase; });
-  const box = document.createElement('div');
-  box.className = 'alc-money';
-  box.innerHTML = `
-    <h3>Money balance (all time)</h3>
-    <div class="alc-money-grid">
-      <div><span>Bought - alcohol</span><strong>${fmtRs(alcSpent)}</strong></div>
-      <div><span>Bought - all food &amp; drink</span><strong>${fmtRs(ingSpent)}</strong></div>
-      <div><span>Bought - non-food (glasses, tools...)</span><strong>${fmtRs(assetSpent)}</strong></div>
-      <div><span>Sales revenue (${orders.length} orders${compCount ? ', ' + compCount + ' complimentary = Rs 0' : ''})</span><strong>${fmtRs(revenue)}</strong></div>
-      <div><span>Stock on hand now (value)</span><strong>${fmtRs(stockValue)}</strong></div>
-      <div><span>Revenue minus everything bought</span><strong>${fmtRs(revenue - ingSpent - assetSpent)}</strong></div>
-    </div>
-    <p class="purchase-meta">Stock on hand includes raw bottles and prepared batches. "Revenue minus everything bought" is cash view only - setup costs like glasses are included.</p>
-  `;
-  sumEl.appendChild(box);
+  const tile = (label, val, color, sub) => `<div class="alx-tile" style="border-top-color:${color}"><span class="alx-tile-label">${label}</span><strong>${val}</strong>${sub ? `<span class="alx-tile-sub">${sub}</span>` : ''}</div>`;
+  sumEl.innerHTML = `
+    <div class="alx-title"><h2>Alcohol</h2><span>Bought &rarr; made into &rarr; sold, bottle by bottle</span></div>
+    <div class="alx-tiles">
+      ${tile('Alcohol bought', fmtRs(alcSpent), '#F26A4B')}
+      ${tile('All food &amp; drink bought', fmtRs(ingSpent), '#0F3D3E')}
+      ${tile('Sales so far', fmtRs(revenue), '#4A7C59', orders.length + ' orders')}
+      ${tile('Stock on hand', fmtRs(stockValue), '#E0B95A', 'bottles + prepared')}
+    </div>`;
 
-  // ----- Per alcohol -----
   const alcs = Object.keys(ingredients).filter(n => getCategory(n) === 'Alcohol' && !batchRecipes[n]);
   if (alcs.length === 0) { listEl.innerHTML = '<p class="empty-msg">No alcohol in stock yet.</p>'; return; }
-
-  // Prepared items that contain alcohol
   const prepared = Object.keys(batchRecipes).map(n => ({ name: n, content: rawContent(n) })).filter(p => p.content);
+
+  const grid = document.createElement('div');
+  grid.className = 'alx-grid';
+  listEl.appendChild(grid);
 
   alcs.forEach(name => {
     const ing = ingredients[name];
@@ -3960,104 +4020,87 @@ function renderAlcoholScreen() {
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const bought = buys.reduce((a, b) => a + b.base, 0);
     const boughtRs = buys.reduce((a, b) => a + b.total, 0);
-
     const batchUse = [];
     batchLog.forEach(r => (r.inputs || []).forEach(i => { if (i.ingredient === name) batchUse.push({ date: r.date, output: r.output, amount: i.amount }); }));
     const usedBatch = batchUse.reduce((a, b) => a + b.amount, 0);
-
     let soldDirect = 0, soldViaPrepared = 0;
-    orders.forEach(o => (o.items || []).forEach(it => {
-      (recipes[it.name] || []).forEach(l => {
-        if (l.ingredient === name) soldDirect += l.amount * it.qty;
-        else {
-          const pc = prepared.find(p => p.name === l.ingredient);
-          if (pc && pc.content[name]) soldViaPrepared += pc.content[name] * l.amount * it.qty;
-        }
-      });
-    }));
-
+    orders.forEach(o => (o.items || []).forEach(it => (recipes[it.name] || []).forEach(l => {
+      if (l.ingredient === name) soldDirect += l.amount * it.qty;
+      else { const pc = prepared.find(p => p.name === l.ingredient); if (pc && pc.content[name]) soldViaPrepared += pc.content[name] * l.amount * it.qty; }
+    })));
     const adj = adjustments.filter(a => a.item === name);
-    const adjTotal = adj.reduce((a, b) => a + b.amount, 0); // negative = lost
-
-    let inPrepared = 0;
-    const inPreparedRows = [];
+    const lostAdj = -adj.reduce((a, b) => a + b.amount, 0);
+    let inPrepared = 0; const madeInto = [];
     prepared.forEach(p => {
-      if (!p.content[name]) return;
-      const q = ingredients[p.name] ? Math.max(ingredients[p.name].baseQty, 0) : 0;
-      if (q > 0) { inPrepared += q * p.content[name]; inPreparedRows.push(`${p.name}: ${fmtAmt(q, ingredients[p.name].baseUnit)} on hand = ${fmtAmt(q * p.content[name], ub)} of ${name}`); }
+      if (!p.content[name] || !ingredients[p.name]) return;
+      const q = Math.max(ingredients[p.name].baseQty, 0);
+      if (q > 0) { inPrepared += q * p.content[name]; madeInto.push(`${p.name} ${fmtAmt(q, ingredients[p.name].baseUnit)}`); }
     });
-
-    const expected = bought - usedBatch - soldDirect + adjTotal;
-    const opening = ing.baseQty - expected;
-    const lossPrep = usedBatch - inPrepared - soldViaPrepared;
-
+    const inBottle = Math.max(ing.baseQty, 0);
+    const sold = soldDirect + soldViaPrepared;
+    const total = Math.max(bought, inBottle + inPrepared + sold + lostAdj, 1);
+    const other = Math.max(total - inBottle - inPrepared - sold, 0);
+    const pct = v => Math.max(v / total * 100, 0).toFixed(1);
+    const seg = [
+      ['In bottle', inBottle, '#0F3D3E'],
+      ['Made into drinks (still in stock)', inPrepared, '#F26A4B'],
+      ['Sold', sold, '#4A7C59'],
+      ['Spilled / not counted', other, '#B9B2AA']
+    ];
     const usedIn = [];
-    Object.keys(batchRecipes).forEach(b => batchRecipes[b].forEach(l => { if (l.ingredient === name) usedIn.push(`${b} (${l.amount} ${ub} per batch)`); }));
-    Object.keys(recipes).forEach(m => recipes[m].forEach(l => { if (l.ingredient === name) usedIn.push(`${m} - cocktail (${l.amount} ${ub} each)`); }));
+    Object.keys(batchRecipes).forEach(b => batchRecipes[b].forEach(l => { if (l.ingredient === name) usedIn.push(`${b} - ${l.amount} ${ub} per batch`); }));
+    Object.keys(recipes).forEach(m => recipes[m].forEach(l => { if (l.ingredient === name) usedIn.push(`${m} (cocktail) - ${l.amount} ${ub} each`); }));
 
     const card = document.createElement('div');
-    card.className = 'alc-card';
-    const row = (label, val, cls) => `<div class="alc-row ${cls || ''}"><span>${label}</span><span>${val}</span></div>`;
+    card.className = 'alx-card';
     card.innerHTML = `
-      <div class="alc-head"><h4>${name}</h4><span class="alc-now">${fmtAmt(ing.baseQty, ub)} left in bottles</span></div>
-      <div class="alc-cols">
-        <div>
-          <div class="alc-sub">Balance</div>
-          ${row('Bought (total)', fmtAmt(bought, ub) + ' &middot; ' + fmtRs(boughtRs))}
-          ${row('Opening stock / not recorded', (opening >= 0 ? '+' : '-') + fmtAmt(Math.abs(opening), ub))}
-          ${row('Used to make batches', '-' + fmtAmt(usedBatch, ub))}
-          ${row('Sold straight from the bottle', '-' + fmtAmt(soldDirect, ub))}
-          ${row('Spillage / adjustments', fmtAmt(Math.abs(adjTotal), ub) + (adjTotal < 0 ? ' lost' : ''))}
-          ${row('Left in bottles now', fmtAmt(ing.baseQty, ub), 'alc-total')}
-        </div>
-        <div>
-          <div class="alc-sub">Where the batch part went</div>
-          ${row('Went into batches', fmtAmt(usedBatch, ub))}
-          ${row('Still inside prepared stock', fmtAmt(inPrepared, ub))}
-          ${row('Sold in cocktails', fmtAmt(soldViaPrepared, ub))}
-          ${row('Lost in preparing / not counted yet', fmtAmt(Math.abs(lossPrep), ub) + (lossPrep < 0 ? ' extra' : ''))}
-          ${inPreparedRows.map(r => `<div class="purchase-meta">${r}</div>`).join('')}
-        </div>
+      <div class="alx-card-top">
+        <div><div class="alx-name">${name}</div><div class="alx-bought">Bought ${fmtAmt(bought, ub)} &middot; ${fmtRs(boughtRs)}</div></div>
+        <div class="alx-big"><strong>${fmtAmt(inBottle, ub)}</strong><span>in the bottle</span></div>
       </div>
-      <details><summary>Purchases by date (${buys.length})</summary>
-        ${buys.map(b => `<div class="alc-row"><span>${shortDate(b.date)} &middot; ${b.supplier || '-'}</span><span>${fmtAmt(b.base, ub)} &middot; ${fmtRs(b.total)}</span></div>`).join('') || '<p class="empty-msg">No purchases recorded.</p>'}
+      <div class="alx-bar">${seg.map(g => g[1] > 0 ? `<i style="width:${pct(g[1])}%;background:${g[2]}" title="${g[0]}"></i>` : '').join('')}</div>
+      <div class="alx-legend">${seg.map(g => `<div><b style="background:${g[2]}"></b><span>${g[0]}</span><strong>${fmtAmt(g[1], ub)}</strong></div>`).join('')}</div>
+      ${madeInto.length ? `<div class="alx-made"><span>Made into</span>${madeInto.map(m => `<em>${m}</em>`).join('')}</div>` : '<div class="alx-made alx-none">Not used in any batch yet</div>'}
+      <details><summary>Purchases by date</summary>
+        ${buys.map(b => `<div class="alx-line"><span>${shortDate(b.date)} &middot; ${b.supplier || '-'}</span><span>${fmtAmt(b.base, ub)} &middot; ${fmtRs(b.total)}</span></div>`).join('') || '<p class="empty-msg">None recorded.</p>'}
       </details>
-      <details><summary>Used in batches (${batchUse.length} runs)</summary>
-        ${batchUse.map(b => `<div class="alc-row"><span>${shortDate(b.date)} &middot; ${b.output}</span><span>${fmtAmt(b.amount, ub)}</span></div>`).join('') || '<p class="empty-msg">No batch run yet. Run it in the Production tab.</p>'}
+      <details><summary>Batches made with it</summary>
+        ${batchUse.map(b => `<div class="alx-line"><span>${shortDate(b.date)} &middot; ${b.output}</span><span>${fmtAmt(b.amount, ub)}</span></div>`).join('') || '<p class="empty-msg">No batch yet.</p>'}
       </details>
-      <details><summary>Recipes that use ${name}</summary>
-        ${usedIn.map(u => `<div class="alc-row"><span>${u}</span></div>`).join('') || '<p class="empty-msg">Not used in any recipe yet.</p>'}
+      <details><summary>Recipes that use it</summary>
+        ${usedIn.map(u => `<div class="alx-line"><span>${u}</span></div>`).join('') || '<p class="empty-msg">None yet.</p>'}
       </details>
-      <button class="si-cost-btn alc-adj" data-name="${name}">Record spillage / adjust</button>
+      <button class="alx-btn" data-name="${name}">Record spill / adjust</button>
     `;
-    card.querySelector('.alc-adj').onclick = () => {
-      const s = prompt(`How much ${name} lost or spilled? (${ub}, e.g. 50)`);
-      const v = Number(s);
-      if (!s || isNaN(v) || v <= 0) return;
+    card.querySelector('.alx-btn').onclick = () => {
+      const sv = prompt(`How much ${name} was lost or spilled? (${ub}, e.g. 50)`);
+      const v = Number(sv);
+      if (!sv || isNaN(v) || v <= 0) return;
       const reason = prompt('Reason? (spill, broken bottle, staff drink, tasting...)') || '';
       ing.baseQty -= v;
       adjustments.push({ id: Date.now().toString(), date: new Date().toISOString(), item: name, amount: -v, reason: reason });
       saveAdjustments(); saveIngredients();
       renderAlcoholScreen();
     };
-    listEl.appendChild(card);
+    grid.appendChild(card);
   });
 
-  // ----- Cocktails sold: revenue vs cost -----
-  const sold = {};
+  // ----- Drinks sold -----
+  const soldMap = {};
   orders.forEach(o => (o.items || []).forEach(it => {
-    sold[it.name] = sold[it.name] || { qty: 0, rev: 0 };
-    sold[it.name].qty += it.qty;
-    if (o.paymentMethod !== 'Complimentary') sold[it.name].rev += it.price * it.qty;
+    soldMap[it.name] = soldMap[it.name] || { qty: 0, rev: 0 };
+    soldMap[it.name].qty += it.qty;
+    if (o.paymentMethod !== 'Complimentary') soldMap[it.name].rev += it.price * it.qty;
   }));
-  const names = Object.keys(sold).filter(n => recipes[n] && recipes[n].length);
+  const names = Object.keys(soldMap).filter(n => recipes[n] && recipes[n].length);
   if (names.length) {
     const t = document.createElement('div');
-    t.className = 'alc-card';
-    t.innerHTML = '<div class="alc-head"><h4>Drinks sold: revenue vs ingredient cost</h4></div>' + names.map(n => {
+    t.className = 'alx-sold';
+    t.innerHTML = '<h3>Drinks sold: money in vs ingredient cost</h3>' + names.map(n => {
       const d = calculateProductCostDetailed(n);
-      const cost = d.ingredientCost * sold[n].qty;
-      return `<div class="alc-row"><span>${n} &times; ${sold[n].qty}</span><span>Revenue ${fmtRs(sold[n].rev)} &middot; cost ${fmtRs(cost)}${d.complete ? '' : ' (partial)'} &middot; profit ${fmtRs(sold[n].rev - cost)}</span></div>`;
+      const cost = d.ingredientCost * soldMap[n].qty;
+      const profit = soldMap[n].rev - cost;
+      return `<div class="alx-line"><span><strong>${n}</strong> &times; ${soldMap[n].qty}</span><span>${fmtRs(soldMap[n].rev)} in &middot; ${fmtRs(cost)} cost${d.complete ? '' : ' (partial)'} &middot; <b style="color:${profit >= 0 ? '#4A7C59' : '#C4523A'}">${fmtRs(profit)}</b></span></div>`;
     }).join('');
     listEl.appendChild(t);
   }
