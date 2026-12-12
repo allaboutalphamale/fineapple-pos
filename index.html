@@ -1307,7 +1307,7 @@ const EXAMPLE_BATCH_RECIPES = {
 // ---------- Starter data: real bills (4-11 Dec 2026) + the Biriyani cocktail recipe ----------
 // Applied ONCE (guarded by a version flag) and only adds what doesn't exist yet, so nothing
 // you've entered is touched and deleting something won't bring it back.
-const STARTER_VERSION = 4;
+const STARTER_VERSION = 5;
 
 // Ingredients named in the recipe that no bill covers yet (no cost until you add one).
 const STARTER_PLACEHOLDER_INGREDIENTS = [
@@ -1338,7 +1338,7 @@ const STARTER_BILLS = [
   ]},
   { date: '2026-12-06', supplier: 'Dewata - Spirit by NK, Unawatuna', billNo: '0108403021940', lines: [
     { kind: 'ingredient', item: 'Ritz Brandy', qty: 375, unit: 'ml', total: 2670, note: '1 bottle, 375 ml' },
-    { kind: 'ingredient', item: 'White Rum', qty: 375, unit: 'ml', total: 3050, note: '1 bottle, 375 ml' },
+    { kind: 'ingredient', item: 'Brooklyn White Rum', qty: 375, unit: 'ml', total: 3050, note: '1 bottle, 375 ml' },
     { kind: 'ingredient', item: 'Brown Arrack', qty: 375, unit: 'ml', total: 1860, note: 'ES Extra Special Arrack, 375 ml' },
     { kind: 'ingredient', item: 'White Arrack', qty: 375, unit: 'ml', total: 1990, note: 'ES Extra White Arrack (33.5), 375 ml' }
   ]},
@@ -1374,7 +1374,7 @@ const STARTER_BILLS = [
     { kind: 'asset', category: 'Supplies', item: 'Paper serviette 1-ply (My Choice)', qty: 1, total: 295 }
   ]},
   { date: '2026-12-11', supplier: 'Dewata - Spirit by NK, Unawatuna', billNo: '0108401150428', lines: [
-    { kind: 'ingredient', item: 'White Rum', qty: 750, unit: 'ml', total: 5890, note: '750 ml' },
+    { kind: 'ingredient', item: 'Brooklyn White Rum', qty: 750, unit: 'ml', total: 5890, note: '750 ml' },
     { kind: 'ingredient', item: 'Vodka', qty: 750, unit: 'ml', total: 5400, note: 'Keroff Vodka 750 ml' },
     { kind: 'ingredient', item: 'Brown Arrack', qty: 375, unit: 'ml', total: 1860, note: 'ES Extra Special Arrack, 375 ml' }
   ]},
@@ -1428,7 +1428,7 @@ const STARTER_BATCH_RECIPES = {
     { ingredient: "Kithul Syrup", amount: 74 }, { ingredient: "Water", amount: 100 }
   ]},
   "Coconut Rum Infusion": { unit: 'ml', lines: [
-    { ingredient: "White Rum", amount: 600 }, { ingredient: "Coconut Oil", amount: 218 }, { ingredient: "Coconut Flakes", amount: 40 }
+    { ingredient: "Brooklyn White Rum", amount: 600 }, { ingredient: "Coconut Oil", amount: 218 }, { ingredient: "Coconut Flakes", amount: 40 }
   ]},
   "Coconut Liqueur": { unit: 'ml', lines: [
     { ingredient: "Coconut Rum Infusion", amount: 100 }, { ingredient: "Sugar", amount: 22.4 }, { ingredient: "Coconut Water", amount: 48 }
@@ -3527,11 +3527,36 @@ function recordPurchase(entry) {
   return { ok: true };
 }
 
+
+// Renames an ingredient in stock, purchases, recipes, batch recipes, batch log, yields, adjustments.
+function renameIngredientEverywhere(oldName, newName) {
+  if (oldName === newName) return;
+  if (ingredients[oldName]) {
+    if (!ingredients[newName]) ingredients[newName] = ingredients[oldName];
+    else { // merge into the existing entry
+      const a = ingredients[newName], b = ingredients[oldName];
+      const va = (a.costPerBase || 0) * a.baseQty, vb = (b.costPerBase || 0) * b.baseQty;
+      a.baseQty += b.baseQty;
+      if (a.baseQty > 0 && (a.costPerBase != null || b.costPerBase != null)) a.costPerBase = (va + vb) / a.baseQty;
+    }
+    delete ingredients[oldName];
+  }
+  purchases.forEach(p => { if (p.item === oldName) p.item = newName; });
+  [recipes, batchRecipes].forEach(map => Object.keys(map).forEach(k => map[k].forEach(l => { if (l.ingredient === oldName) l.ingredient = newName; })));
+  batchLog.forEach(r => (r.inputs || []).forEach(i => { if (i.ingredient === oldName) i.ingredient = newName; }));
+  if (expectedYields[oldName] != null) { if (expectedYields[newName] == null) expectedYields[newName] = expectedYields[oldName]; delete expectedYields[oldName]; }
+  if (typeof adjustments !== 'undefined' && Array.isArray(adjustments)) adjustments.forEach(a => { if (a.item === oldName) a.item = newName; });
+  saveIngredients(); savePurchases(); saveRecipes(); saveBatchRecipes(); saveBatchLog(); saveExpectedYields();
+}
+
 // One-time load of the starter data (real bills + the Biriyani cocktail recipe). Never crashes the app.
 function applyStarterData() {
   let version = 0;
   try { version = Number(localStorage.getItem(SEED_VERSION_KEY)) || 0; } catch (e) { version = 0; }
   if (version >= STARTER_VERSION) return;
+
+  // v5: use the real bottle name for the white rum (rename everywhere, keep stock/cost/history).
+  renameIngredientEverywhere('White Rum', 'Brooklyn White Rum');
 
   // v3 fix for people who already loaded v2: the Chello yoghurt is STRAWBERRY, not mango; frame is fully paid.
   if (version === 2) {
@@ -3770,6 +3795,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
 var ADJUSTMENTS_KEY = 'fineapple_adjustments';
 var adjustments = safeJSONParse(localStorage.getItem(ADJUSTMENTS_KEY), []);
 if (!Array.isArray(adjustments)) adjustments = [];
+adjustments.forEach(a => { if (a.item === 'White Rum') a.item = 'Brooklyn White Rum'; });
 function saveAdjustments() { localStorage.setItem(ADJUSTMENTS_KEY, JSON.stringify(adjustments)); }
 
 // What raw ingredients sit inside 1 unit of a prepared item (uses real batch runs; else the recipe + expected yield).
