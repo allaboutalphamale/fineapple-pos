@@ -4724,6 +4724,14 @@ function seedTestingBatches() {
 }
 try { seedTestingBatches(); } catch (e) { console.error(e); }
 
+// Kithul syrup / treacle price given by Kalana: Rs 2,500 per 750 ml (price only - no stock added). Mango stays unpriced for now.
+try {
+  if (!localStorage.getItem('fineapple_seed_kithul') && ingredients['Kithul Syrup']) {
+    if (ingredients['Kithul Syrup'].costPerBase == null) { ingredients['Kithul Syrup'].costPerBase = 2500 / 750; saveIngredients(); }
+    localStorage.setItem('fineapple_seed_kithul', '1');
+  }
+} catch (e) { console.error(e); }
+
 </script>
 </body>
 </html>
