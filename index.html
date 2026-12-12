@@ -4695,6 +4695,35 @@ try {
   }
 } catch (e) { console.error(e); }
 
+
+// ===== Testing batches Kalana is trying (12 Dec 2026): yields are provisional until he gives the real ones =====
+var TESTING_BATCHES = {
+  "Fruit Cocktail (fruit rum)": { yieldMl: 480, lines: [
+    { ingredient: "Rockland White Rum", amount: 500 }, { ingredient: "Pineapple Peel", amount: 200 }, { ingredient: "Mango", amount: 200 } ] },
+  "Kiri Pani": { yieldMl: 300, lines: [
+    { ingredient: "Mango", amount: 200 }, { ingredient: "Rockland Keroff Vodka", amount: 250 }, { ingredient: "Kithul Syrup", amount: 50 } ] },
+  "Watalappan": { yieldMl: 300, lines: [
+    { ingredient: "Rockland ES Halmilla Vats Brown Arrack", amount: 250 }, { ingredient: "Rockland ES White Arrack", amount: 50 }, { ingredient: "Watalapan Cup", amount: 2 } ] },
+  "Arrack Sour": { yieldMl: 400, lines: [
+    { ingredient: "Rockland ES Halmilla Vats Brown Arrack", amount: 350 }, { ingredient: "Rockland ES White Arrack", amount: 50 }, { ingredient: "Peaches (tin)", amount: 200 } ] }
+};
+function seedTestingBatches() {
+  const FLAG = 'fineapple_seed_testing1';
+  try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+  if (!ingredients['Pineapple Peel']) ingredients['Pineapple Peel'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: 0 };   // by-product, costed at 0
+  if (!ingredients['Mango']) ingredients['Mango'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: null };
+  if (!ingredients['Kithul Syrup']) ingredients['Kithul Syrup'] = { baseQty: 0, baseUnit: 'ml', minLevel: null, costPerBase: null };
+  Object.keys(TESTING_BATCHES).forEach(n => {
+    const def = TESTING_BATCHES[n];
+    if (!batchRecipes[n]) batchRecipes[n] = def.lines.map(l => Object.assign({}, l));
+    if (!ingredients[n]) ingredients[n] = { baseQty: 0, baseUnit: 'ml', minLevel: null, costPerBase: null };
+    if (expectedYields[n] == null) expectedYields[n] = def.yieldMl;
+  });
+  saveIngredients(); saveBatchRecipes(); saveExpectedYields();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedTestingBatches(); } catch (e) { console.error(e); }
+
 </script>
 </body>
 </html>
