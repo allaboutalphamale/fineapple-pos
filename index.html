@@ -66,7 +66,7 @@ body {
 }
 .nav-btn.active { background: var(--orange); opacity: 1; color: var(--white); }
 
-.screen { height: calc(100vh - 56px); overflow-y: auto; }
+.screen { height: calc(100vh - var(--top-h, 56px)); overflow-y: auto; }
 
 /* Layout */
 .pos-layout {
@@ -915,6 +915,79 @@ body {
 .batch-history-row{gap:10px}
 .bh-date-btn{flex-shrink:0;align-self:center}
 
+/* ===== Recipes tab ===== */
+.rc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.rc-head h2{margin:0;font-size:28px;color:#0F3D3E;letter-spacing:-.5px}
+.rc-head span{color:#7a6f66;font-size:14px}
+.rc-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rc-actions .btn-checkout{width:auto;padding:10px 16px;margin:0}
+.rc-food-btn{background:#4A7C59 !important}
+.rc-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.rc-chip{border:1.5px solid #0F3D3E;background:#fff;color:#0F3D3E;border-radius:20px;padding:6px 14px;font-weight:600;cursor:pointer;font-size:13px}
+.rc-chip.active{background:#0F3D3E;color:#fff}
+.rc-suggest{background:#fff;border:1.5px dashed #4A7C59;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:#0F3D3E}
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.rc-card{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 3px 14px rgba(15,61,62,.09);display:flex;flex-direction:column}
+.rc-photo{height:170px;background:linear-gradient(135deg,#F26A4B,#f6a98f);background-size:cover;background-position:center;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+.rc-photo.big{height:200px;border-radius:14px}
+.rc-ph-init{font-size:44px;font-weight:800;opacity:.9}
+.rc-ph-hint{font-size:12px;opacity:.85}
+.rc-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rc-top h4{margin:0;font-size:17px;color:#0F3D3E;line-height:1.25}
+.rc-cat{font-size:10px;text-transform:uppercase;letter-spacing:.5px;background:#FDF4ED;color:#F26A4B;border-radius:8px;padding:3px 8px;white-space:nowrap;font-weight:700}
+.rc-price{font-size:20px;font-weight:800;color:#F26A4B}
+.rc-price small{font-size:12px;font-weight:500;color:#7a6f66}
+.rc-tags{display:flex;gap:6px;flex-wrap:wrap}
+.rc-tag{font-size:11px;background:#e7f0e9;color:#2f5d3d;border-radius:10px;padding:3px 9px;font-weight:600}
+.rc-tag-alc{background:#fde3dc;color:#b23c20}
+.rc-tag-low{background:#f3d6d0;color:#C4523A}
+.rc-lines{border-top:1px solid #f0e8e0;padding-top:6px}
+.rc-line{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:#4a423b}
+.rc-line b{color:#0F3D3E}
+.rc-warn{color:#C4523A}
+.rc-notes{font-size:12px;color:#7a6f66;background:#FDF4ED;border-radius:8px;padding:6px 8px}
+.rc-edit{margin-top:auto;border:1.5px solid #0F3D3E;background:transparent;color:#0F3D3E;border-radius:10px;padding:8px;font-weight:600;cursor:pointer}
+.rc-edit:hover{background:#0F3D3E;color:#fff}
+.rc-overlay{position:fixed;inset:0;background:rgba(15,61,62,.55);display:flex;align-items:center;justify-content:center;z-index:200;padding:12px}
+.rc-modal{background:#fff;border-radius:18px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:18px}
+.rc-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.rc-modal-head h3{margin:0;color:#0F3D3E}
+.rc-x{border:none;background:#0F3D3E;color:#fff;border-radius:10px;padding:8px 16px;font-weight:600;cursor:pointer}
+.rc-studio{display:grid;grid-template-columns:220px 1fr;gap:18px}
+@media(max-width:640px){.rc-studio{grid-template-columns:1fr}}
+.rc-upload{display:block;text-align:center;margin-top:8px;background:#F26A4B;color:#fff;border-radius:10px;padding:9px;font-weight:600;cursor:pointer;font-size:13px}
+.rc-link{background:none;border:none;color:#4A7C59;font-weight:600;cursor:pointer;padding:6px 0;font-size:13px;text-decoration:underline}
+.rc-danger{color:#C4523A;margin-top:10px}
+.rc-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rc-form label,.rc-studio-main label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#7a6f66;margin-bottom:10px}
+.rc-form input,.rc-form select,.rc-studio-main input,.rc-studio-main select,.rc-studio-main textarea{padding:10px;border:1px solid #e3d9ce;border-radius:8px;font-size:15px;font-family:inherit}
+.rc-check{flex-direction:row !important;align-items:center;gap:8px !important;color:#0F3D3E !important;font-size:14px !important}
+.rc-cost-box{background:#FDF4ED;border-radius:10px;padding:10px 12px;font-size:14px;color:#0F3D3E;margin-bottom:10px}
+.rc-pack{background:#e7f0e9;border-radius:10px;padding:8px 12px;font-size:13px;color:#2f5d3d;margin-bottom:10px}
+.rc-sec{margin:12px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:#F26A4B;font-weight:700}
+.rc-edit-line{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f0e8e0;font-size:14px}
+.rc-edit-line span{flex:1}
+.rc-del{border:none;background:none;color:#C4523A;font-size:16px;cursor:pointer}
+.rc-add{display:grid;grid-template-columns:1fr 100px auto;gap:8px;margin-top:8px}
+.rc-help{font-size:12px;color:#9a8f86;margin:6px 0}
+.product-tile.has-photo{background-size:cover;background-position:center;color:#fff;justify-content:flex-end}
+.product-tile.has-photo .product-name,.product-tile.has-photo .product-price{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.cat-food{background:#e9c9a0;border-color:#c99b62}
+
+/* header: wrap into two rows instead of hiding buttons */
+.topbar{height:auto;min-height:56px;flex-wrap:wrap;padding:6px 14px;gap:8px 14px}
+.topnav{flex-wrap:wrap;overflow:visible;justify-content:center;gap:4px;flex:1 1 560px}
+.nav-btn{padding:7px 11px;font-size:13px}
+.topbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fullscreen-btn{padding:6px 10px;font-size:12px}
+.rc-studio{grid-template-columns:220px minmax(0,1fr)}
+.rc-studio-main{min-width:0}
+.rc-form input,.rc-form select,.rc-studio-main input,.rc-studio-main select,.rc-studio-main textarea{box-sizing:border-box;width:100%;min-width:0}
+.rc-add{grid-template-columns:minmax(0,1fr) 90px auto}
+.rc-add .btn-checkout{width:auto;margin:0;padding:10px 16px}
+.rc-check input{width:auto}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -926,6 +999,7 @@ body {
       <button class="nav-btn active" data-screen="pos">POS</button>
       <button class="nav-btn" data-screen="tables">Tables</button>
       <button class="nav-btn" data-screen="dashboard">Dashboard</button>
+      <button class="nav-btn" data-screen="recipes">Recipes</button>
       <button class="nav-btn" data-screen="menu">Manage Menu</button>
       <button class="nav-btn" data-screen="stock">Stock</button>
       <button class="nav-btn" data-screen="expenses">Expenses</button>
@@ -1191,6 +1265,20 @@ body {
 
     <div id="costingList"></div>
   </main>
+
+  <!-- ===== RECIPES (recipe book with photos, food packs) ===== -->
+  <main class="screen" id="screen-recipes" style="display:none;padding:16px;background:#FDF4ED;">
+    <div class="rc-head">
+      <div><h2>Recipes</h2><span>Every drink and food item: photo, amounts, cost and profit</span></div>
+      <div class="rc-actions">
+        <button class="btn-checkout" id="rcNewBtn">+ New drink / recipe</button>
+        <button class="btn-checkout rc-food-btn" id="rcFoodBtn">+ Food (bought-in pack)</button>
+      </div>
+    </div>
+    <div id="rcFilters" class="rc-filters"></div>
+    <div id="rcGrid" class="rc-grid"></div>
+  </main>
+  <div id="rcOverlay" class="rc-overlay" style="display:none;"><div class="rc-modal" id="rcModal"></div></div>
 
   <!-- ===== ALCOHOL LEDGER ===== -->
   <main class="screen" id="screen-alcohol" style="display:none;padding:16px;">
@@ -1577,6 +1665,19 @@ function saveMenu() {
   localStorage.setItem(MENU_KEY, JSON.stringify(menu));
 }
 
+// ---------- Recipe photos/notes and bought-in food packs ----------
+var RECIPE_META_KEY = 'fineapple_recipe_meta';
+var PACKS_KEY = 'fineapple_packs';
+var recipeMeta = safeJSONParse(localStorage.getItem(RECIPE_META_KEY), {});
+if (!recipeMeta || typeof recipeMeta !== 'object' || Array.isArray(recipeMeta)) recipeMeta = {};
+var packs = safeJSONParse(localStorage.getItem(PACKS_KEY), {});
+if (!packs || typeof packs !== 'object' || Array.isArray(packs)) packs = {};
+function saveRecipeMeta() {
+  try { localStorage.setItem(RECIPE_META_KEY, JSON.stringify(recipeMeta)); }
+  catch (e) { alert('Could not save the photo - browser storage is full. Try a smaller photo or press Backup and clear old data.'); }
+}
+function savePacks() { localStorage.setItem(PACKS_KEY, JSON.stringify(packs)); }
+
 // ---------- Ingredients & Recipes storage ----------
 // Example/testing ingredients so the costing chain is never empty — merged in only if
 // that exact ingredient doesn't already exist, so anything you've entered is never touched.
@@ -1588,10 +1689,11 @@ function saveIngredients() {
   localStorage.setItem(INGREDIENTS_KEY, JSON.stringify(ingredients));
 }
 // ---------- Categories (Alcohol / Coffee / Dairy / ...) ----------
-const CATEGORIES = ['Alcohol', 'Coffee & Tea', 'Dairy & Milk', 'Syrups & Batches', 'Fruit & Juice', 'Spices & Dry Goods', 'Other'];
+const CATEGORIES = ['Alcohol', 'Coffee & Tea', 'Dairy & Milk', 'Food & Bakery', 'Syrups & Batches', 'Fruit & Juice', 'Spices & Dry Goods', 'Other'];
 function guessCategory(name) {
   const n = String(name).toLowerCase();
   if (/arrack|vodka|rum|gin\b|whisk|brandy|tequila|liqueur|wine|beer|vermouth|bitters|campari|aperol|triple sec|cognac|scotch|bourbon/.test(n)) return 'Alcohol';
+  if (/bread|cake|brownie|cookie|pastry|muffin|croissant|sandwich|\(pack\)/.test(n)) return 'Food & Bakery';
   if (/coffee|espresso|tea\b|matcha|cocoa|chocolate/.test(n)) return 'Coffee & Tea';
   if (/milk|yogurt|yoghurt|cream|butter|cheese|curd/.test(n)) return 'Dairy & Milk';
   if (/syrup|infusion|tincture|batch|mix\b|saline|oil\b|cordial|puree/.test(n) || batchRecipes[name]) return 'Syrups & Batches';
@@ -1865,7 +1967,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1880,6 +1982,7 @@ function showScreen(name) {
   if (name === 'production') renderProductionScreen();
   if (name === 'purchases') renderPurchasesScreen();
   if (name === 'alcohol') renderAlcoholScreen();
+  if (name === 'recipes') renderRecipesScreen();
 }
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => showScreen(btn.dataset.screen));
@@ -1917,6 +2020,8 @@ function renderProducts() {
   items.forEach(item => {
     const tile = document.createElement('button');
     tile.className = 'product-tile';
+    const img = recipeMeta[item.name] && recipeMeta[item.name].image;
+    if (img) { tile.classList.add('has-photo'); tile.style.backgroundImage = 'linear-gradient(to top, rgba(15,61,62,.85), rgba(15,61,62,.05) 60%), url(' + img + ')'; }
     tile.innerHTML = `<span class="product-name">${item.name}</span><span class="product-price">Rs. ${item.price}</span>`;
     tile.onclick = () => addToCart(item);
     grid.appendChild(tile);
@@ -4175,6 +4280,319 @@ function renderAlcoholScreen() {
     listEl.appendChild(t);
   }
 }
+
+
+// ================= RECIPES TAB =================
+var rcFilter = 'All';
+function menuLocate(name) {
+  const cats = Object.keys(menu);
+  for (let i = 0; i < cats.length; i++) {
+    const idx = menu[cats[i]].findIndex(p => p.name === name);
+    if (idx >= 0) return { cat: cats[i], idx: idx, item: menu[cats[i]][idx] };
+  }
+  return null;
+}
+function drinkAlcoholMl(name) {
+  let ml = 0;
+  (recipes[name] || []).forEach(l => {
+    if (getCategory(l.ingredient) === 'Alcohol' && !batchRecipes[l.ingredient]) ml += l.amount;
+    else {
+      const c = rawContent(l.ingredient);
+      if (c) Object.keys(c).forEach(k => { if (getCategory(k) === 'Alcohol') ml += c[k] * l.amount; });
+    }
+  });
+  return ml;
+}
+function canMakeCount(name) {
+  const rl = recipes[name];
+  if (!rl || !rl.length) return null;
+  let n = Infinity;
+  rl.forEach(l => {
+    const ing = ingredients[l.ingredient];
+    if (!ing || !(l.amount > 0)) return;
+    n = Math.min(n, Math.floor(Math.max(ing.baseQty, 0) / l.amount));
+  });
+  return n === Infinity ? null : n;
+}
+function recipeInitials(name) { return name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
+function fileToSmallDataUrl(file, cb) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 700; const sc = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      cb(c.toDataURL('image/jpeg', 0.78));
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function refreshPos() {
+  if (!menu[currentCategory]) currentCategory = Object.keys(menu)[0];
+  renderCategories(); renderProducts();
+}
+
+function renderRecipesScreen() {
+  const filters = document.getElementById('rcFilters');
+  const grid = document.getElementById('rcGrid');
+  filters.innerHTML = ''; grid.innerHTML = '';
+  const cats = ['All'].concat(Object.keys(menu));
+  if (cats.indexOf(rcFilter) < 0) rcFilter = 'All';
+  cats.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'rc-chip' + (c === rcFilter ? ' active' : '');
+    b.textContent = c;
+    b.onclick = () => { rcFilter = c; renderRecipesScreen(); };
+    filters.appendChild(b);
+  });
+  const all = [];
+  Object.keys(menu).forEach(cat => { if (rcFilter === 'All' || rcFilter === cat) menu[cat].forEach(item => all.push({ cat: cat, item: item })); });
+  if (all.length === 0) grid.innerHTML = '<p class="empty-msg">Nothing here yet. Use the buttons above to add a drink or a food item.</p>';
+  all.forEach(e => grid.appendChild(recipeCard(e.cat, e.item)));
+
+  // suggestions for the first food items
+  if (rcFilter === 'All' || rcFilter === 'Food') {
+    const have = n => !!menuLocate(n);
+    const sug = ['Banana Bread', 'Blueberry Cheesecake', 'Brownie'].filter(n => !have(n));
+    if (sug.length) {
+      const box = document.createElement('div');
+      box.className = 'rc-suggest';
+      box.innerHTML = '<strong>Set up your food items:</strong> ' + sug.map(n => `<button class="rc-chip" data-n="${n}">+ ${n}</button>`).join(' ');
+      box.querySelectorAll('button').forEach(b => b.onclick = () => openFoodForm(b.dataset.n));
+      grid.parentNode.insertBefore(box, grid);
+      // remove stale suggestion boxes from earlier renders
+      const olds = grid.parentNode.querySelectorAll('.rc-suggest');
+      for (let i = 0; i < olds.length - 1; i++) if (olds[i] !== box) olds[i].remove();
+    } else {
+      grid.parentNode.querySelectorAll('.rc-suggest').forEach(x => x.remove());
+    }
+  } else grid.parentNode.querySelectorAll('.rc-suggest').forEach(x => x.remove());
+}
+
+function recipeCard(cat, item) {
+  const name = item.name;
+  const meta = recipeMeta[name] || {};
+  const d = calculateProductCostDetailed(name);
+  const cost = d.ingredientCost + (otherCosts[name] || 0);
+  const margin = item.price > 0 ? (item.price - cost) / item.price * 100 : 0;
+  const alc = drinkAlcoholMl(name);
+  const can = canMakeCount(name);
+  const pk = packs[name];
+  const card = document.createElement('div');
+  card.className = 'rc-card';
+  const lines = (recipes[name] || []).map(l => {
+    const ing = ingredients[l.ingredient];
+    return `<div class="rc-line"><span>${l.ingredient}</span><b>${l.amount} ${ing ? ing.baseUnit : ''}</b></div>`;
+  }).join('') || '<div class="rc-line rc-warn"><span>No recipe yet - tap Edit to add ingredients</span></div>';
+  card.innerHTML = `
+    <div class="rc-photo" ${meta.image ? `style="background-image:url(${meta.image})"` : ''}>${meta.image ? '' : `<span class="rc-ph-init">${recipeInitials(name)}</span><span class="rc-ph-hint">Add photo</span>`}</div>
+    <div class="rc-body">
+      <div class="rc-top"><h4>${name}</h4><span class="rc-cat">${cat}</span></div>
+      <div class="rc-price">Rs. ${item.price}<small>${d.hasRecipe ? ` cost Rs. ${cost.toFixed(0)}${d.complete ? '' : ' (partial)'} &middot; margin ${d.complete ? margin.toFixed(0) + '%' : '?'}` : ''}</small></div>
+      <div class="rc-tags">
+        ${alc > 0 ? `<span class="rc-tag rc-tag-alc">${alc.toFixed(0)} ml alcohol</span>` : ''}
+        ${can != null ? `<span class="rc-tag ${can === 0 ? 'rc-tag-low' : ''}">${can} ${pk ? 'pieces' : 'drinks'} possible</span>` : ''}
+        ${pk ? `<span class="rc-tag">${pk.gramsPerPiece} g per piece</span>` : ''}
+      </div>
+      <div class="rc-lines">${lines}</div>
+      ${meta.notes ? `<div class="rc-notes">${String(meta.notes).replace(/</g, '&lt;')}</div>` : ''}
+      <button class="rc-edit">Edit</button>
+    </div>`;
+  card.querySelector('.rc-edit').onclick = () => openRecipeStudio(name);
+  card.querySelector('.rc-photo').onclick = () => openRecipeStudio(name);
+  return card;
+}
+
+function closeRcModal() {
+  document.getElementById('rcOverlay').style.display = 'none';
+  document.getElementById('rcModal').innerHTML = '';
+  renderRecipesScreen(); refreshPos();
+}
+function openRcModal() { document.getElementById('rcOverlay').style.display = 'flex'; }
+document.getElementById('rcOverlay').addEventListener('click', e => { if (e.target.id === 'rcOverlay') closeRcModal(); });
+
+// ----- Recipe editor -----
+function openRecipeStudio(name) {
+  const loc = menuLocate(name);
+  if (!loc) return;
+  const modal = document.getElementById('rcModal');
+  const meta = recipeMeta[name] = recipeMeta[name] || {};
+  const rl = recipes[name] = recipes[name] || [];
+  const d = calculateProductCostDetailed(name);
+  const cost = d.ingredientCost + (otherCosts[name] || 0);
+  const pk = packs[name];
+  const ingNames = Object.keys(ingredients).sort((a, b) => a.localeCompare(b));
+  modal.innerHTML = `
+    <div class="rc-modal-head"><h3>${name}</h3><button class="rc-x" id="rcClose">Done</button></div>
+    <div class="rc-studio">
+      <div class="rc-studio-photo">
+        <div class="rc-photo big" ${meta.image ? `style="background-image:url(${meta.image})"` : ''}>${meta.image ? '' : '<span class="rc-ph-init">' + recipeInitials(name) + '</span>'}</div>
+        <label class="rc-upload">Upload / take photo<input type="file" id="rcPhoto" accept="image/*" style="display:none"></label>
+        ${meta.image ? '<button class="rc-link" id="rcPhotoDel">Remove photo</button>' : ''}
+      </div>
+      <div class="rc-studio-main">
+        <div class="rc-row2">
+          <label>Selling price (Rs)<input type="number" id="rcPrice" value="${loc.item.price}"></label>
+          <label>Category<select id="rcCat">${Object.keys(menu).map(c => `<option${c === loc.cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+        </div>
+        <div class="rc-cost-box">Cost Rs. <b>${cost.toFixed(0)}</b>${d.complete ? '' : ' (so far)'} &middot; Profit Rs. <b>${(loc.item.price - cost).toFixed(0)}</b>${d.complete && loc.item.price > 0 ? ' &middot; Margin <b>' + ((loc.item.price - cost) / loc.item.price * 100).toFixed(0) + '%</b>' : ''}</div>
+        ${pk ? `<div class="rc-pack">Pack: ${pk.packG} g for ${fmtRs(pk.packPrice)} &rarr; ${pk.pieces} pieces &times; ${pk.gramsPerPiece} g. <button class="rc-link" id="rcBuyPack">I bought a new pack</button></div>` : ''}
+        <div class="rc-sec">Ingredients (amount for ONE serve)</div>
+        <div id="rcLines">${rl.map((l, i) => `<div class="rc-edit-line"><span>${l.ingredient}</span><b>${l.amount} ${ingredients[l.ingredient] ? ingredients[l.ingredient].baseUnit : ''}</b><button data-i="${i}" class="rc-del">&#10005;</button></div>`).join('') || '<p class="empty-msg">No ingredients yet.</p>'}</div>
+        <div class="rc-add">
+          <select id="rcIng">${ingNames.map(n => `<option value="${n}">${n} (${ingredients[n].baseUnit})</option>`).join('')}</select>
+          <input type="number" id="rcAmt" placeholder="Amount">
+          <button id="rcAddIng" class="btn-checkout">Add</button>
+        </div>
+        <p class="rc-help">Missing an ingredient (matcha, banana...)? Add it in the Purchases tab first, then it shows here.</p>
+        <div class="rc-sec">Method / notes</div>
+        <textarea id="rcNotes" rows="3" placeholder="Glass, garnish, how to make it...">${(meta.notes || '').replace(/</g, '&lt;')}</textarea>
+        <button class="rc-link rc-danger" id="rcDelete">Delete this recipe</button>
+      </div>
+    </div>`;
+  openRcModal();
+  document.getElementById('rcClose').onclick = closeRcModal;
+  document.getElementById('rcPhoto').onchange = e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    fileToSmallDataUrl(f, url => { meta.image = url; saveRecipeMeta(); openRecipeStudio(name); });
+  };
+  const del = document.getElementById('rcPhotoDel');
+  if (del) del.onclick = () => { delete meta.image; saveRecipeMeta(); openRecipeStudio(name); };
+  document.getElementById('rcPrice').onchange = e => { loc.item.price = Number(e.target.value) || 0; saveMenu(); openRecipeStudio(name); };
+  document.getElementById('rcCat').onchange = e => {
+    const to = e.target.value; const from = menuLocate(name);
+    if (from && from.cat !== to) { menu[from.cat].splice(from.idx, 1); menu[to].push(from.item); saveMenu(); }
+    openRecipeStudio(name);
+  };
+  document.getElementById('rcAddIng').onclick = () => {
+    const ing = document.getElementById('rcIng').value;
+    const amt = Number(document.getElementById('rcAmt').value);
+    if (!ing || !(amt > 0)) { alert('Pick an ingredient and type the amount.'); return; }
+    rl.push({ ingredient: ing, amount: amt }); saveRecipes(); openRecipeStudio(name);
+  };
+  document.querySelectorAll('#rcLines .rc-del').forEach(b => b.onclick = () => { rl.splice(Number(b.dataset.i), 1); saveRecipes(); openRecipeStudio(name); });
+  document.getElementById('rcNotes').onchange = e => { meta.notes = e.target.value; saveRecipeMeta(); };
+  const bp = document.getElementById('rcBuyPack');
+  if (bp) bp.onclick = () => {
+    const price = Number(prompt('Price paid for this pack (Rs)?', pk.packPrice));
+    if (!(price > 0)) return;
+    const res = recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: pk.ingredient, qty: pk.packG, unit: 'g', total: price, category: '', note: 'Bought-in pack' });
+    if (res && res.error) { alert(res.error); return; }
+    pk.packPrice = price; savePacks(); openRecipeStudio(name);
+  };
+  document.getElementById('rcDelete').onclick = () => {
+    if (!confirm('Delete "' + name + '" from the menu and recipes?')) return;
+    const l = menuLocate(name); if (l) menu[l.cat].splice(l.idx, 1);
+    delete recipes[name]; delete recipeMeta[name]; delete packs[name];
+    saveMenu(); saveRecipes(); saveRecipeMeta(); savePacks(); closeRcModal();
+  };
+}
+
+// ----- New drink / recipe -----
+document.getElementById('rcNewBtn').addEventListener('click', () => {
+  const modal = document.getElementById('rcModal');
+  const presets = ['Coffee', 'Matcha', 'Cocktails', 'Mocktails', 'Non-Alcoholic', 'Juices'];
+  const cats = Array.from(new Set(Object.keys(menu).concat(presets)));
+  modal.innerHTML = `
+    <div class="rc-modal-head"><h3>New drink / recipe</h3><button class="rc-x" id="rcClose">Cancel</button></div>
+    <div class="rc-form">
+      <label>Name<input type="text" id="nrName" placeholder="e.g. Iced Matcha Latte"></label>
+      <label>Category<select id="nrCat">${cats.map(c => `<option>${c}</option>`).join('')}<option value="__new">+ New category...</option></select></label>
+      <label>Selling price (Rs)<input type="number" id="nrPrice" placeholder="0"></label>
+      <button class="btn-checkout" id="nrSave">Create and add ingredients</button>
+    </div>`;
+  openRcModal();
+  document.getElementById('rcClose').onclick = closeRcModal;
+  document.getElementById('nrSave').onclick = () => {
+    const name = document.getElementById('nrName').value.trim();
+    let cat = document.getElementById('nrCat').value;
+    const price = Number(document.getElementById('nrPrice').value) || 0;
+    if (!name) { alert('Type a name.'); return; }
+    if (menuLocate(name)) { alert('There is already an item with that name.'); return; }
+    if (cat === '__new') { cat = (prompt('New category name?') || '').trim(); if (!cat) return; }
+    if (!menu[cat]) menu[cat] = [];
+    menu[cat].push({ name: name, price: price });
+    if (!recipes[name]) recipes[name] = [];
+    saveMenu(); saveRecipes(); refreshPos();
+    openRecipeStudio(name);
+  };
+});
+
+// ----- Food: bought-in pack, cut into pieces -----
+document.getElementById('rcFoodBtn').addEventListener('click', () => openFoodForm(''));
+function openFoodForm(prefill) {
+  const modal = document.getElementById('rcModal');
+  modal.innerHTML = `
+    <div class="rc-modal-head"><h3>Food item (bought-in pack)</h3><button class="rc-x" id="rcClose">Cancel</button></div>
+    <div class="rc-form">
+      <label>Name<input type="text" id="fdName" value="${prefill}" placeholder="e.g. Banana Bread"></label>
+      <div class="rc-row2">
+        <label>Pack weight (g)<input type="number" id="fdG" placeholder="e.g. 1200"></label>
+        <label>Pack price you pay (Rs)<input type="number" id="fdPrice" placeholder="e.g. 2400"></label>
+      </div>
+      <div class="rc-row2">
+        <label>Pieces you cut it into<input type="number" id="fdPieces" placeholder="e.g. 12"></label>
+        <label>Grams per piece<input type="number" id="fdGpp" placeholder="auto"></label>
+      </div>
+      <label>Selling price per piece (Rs)<input type="number" id="fdSell" placeholder="e.g. 650"></label>
+      <div class="rc-cost-box" id="fdPreview">Fill in the numbers to see the cost and profit per piece.</div>
+      <label class="rc-check"><input type="checkbox" id="fdBought" checked> I already bought this pack (add it to stock)</label>
+      <label>Date bought<input type="date" id="fdDate" value="${todayStr()}"></label>
+      <label>Supplier (optional)<input type="text" id="fdSup" placeholder="Who makes it"></label>
+      <button class="btn-checkout" id="fdSave">Save food item</button>
+    </div>`;
+  openRcModal();
+  document.getElementById('rcClose').onclick = closeRcModal;
+  const g = () => Number(document.getElementById('fdG').value) || 0;
+  const pr = () => Number(document.getElementById('fdPrice').value) || 0;
+  const pc = () => Number(document.getElementById('fdPieces').value) || 0;
+  const gpp = () => Number(document.getElementById('fdGpp').value) || (pc() > 0 ? g() / pc() : 0);
+  const sell = () => Number(document.getElementById('fdSell').value) || 0;
+  function preview() {
+    if (g() > 0 && pc() > 0 && !document.getElementById('fdGpp').dataset.edited) document.getElementById('fdGpp').value = (g() / pc()).toFixed(1);
+    const costPiece = g() > 0 ? pr() / g() * gpp() : 0;
+    const el = document.getElementById('fdPreview');
+    if (!(costPiece > 0)) { el.textContent = 'Fill in the numbers to see the cost and profit per piece.'; return; }
+    const pieces = gpp() > 0 ? Math.floor(g() / gpp()) : 0;
+    el.innerHTML = `Cost per piece <b>Rs. ${costPiece.toFixed(0)}</b> &middot; ${pieces} pieces per pack` + (sell() > 0 ? ` &middot; Profit <b>Rs. ${(sell() - costPiece).toFixed(0)}</b> &middot; Margin <b>${((sell() - costPiece) / sell() * 100).toFixed(0)}%</b> &middot; whole pack earns <b>Rs. ${(sell() * pieces - pr()).toFixed(0)}</b>` : '');
+  }
+  ['fdG', 'fdPrice', 'fdPieces', 'fdSell'].forEach(id => document.getElementById(id).addEventListener('input', preview));
+  document.getElementById('fdGpp').addEventListener('input', e => { e.target.dataset.edited = '1'; preview(); });
+  document.getElementById('fdSave').onclick = () => {
+    const name = document.getElementById('fdName').value.trim();
+    if (!name) { alert('Type the name.'); return; }
+    if (menuLocate(name)) { alert('There is already an item with that name.'); return; }
+    if (!(g() > 0) || !(pr() > 0) || !(gpp() > 0)) { alert('Fill in pack weight, pack price and pieces (or grams per piece).'); return; }
+    const ingName = name + ' (pack)';
+    if (!ingredients[ingName]) ingredients[ingName] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: null, category: 'Food & Bakery' };
+    if (document.getElementById('fdBought').checked) {
+      const res = recordPurchase({ date: document.getElementById('fdDate').value || todayStr(), supplier: document.getElementById('fdSup').value.trim(), billNo: '', kind: 'ingredient', item: ingName, qty: g(), unit: 'g', total: pr(), category: '', note: 'Bought-in pack' });
+      if (res && res.error) { alert(res.error); return; }
+    } else {
+      ingredients[ingName].costPerBase = pr() / g();
+    }
+    ingredients[ingName].category = 'Food & Bakery';
+    if (!menu['Food']) menu['Food'] = [];
+    menu['Food'].push({ name: name, price: sell() });
+    recipes[name] = [{ ingredient: ingName, amount: Math.round(gpp() * 100) / 100 }];
+    packs[name] = { ingredient: ingName, packG: g(), packPrice: pr(), pieces: pc() || Math.round(g() / gpp()), gramsPerPiece: Math.round(gpp() * 100) / 100 };
+    saveIngredients(); saveMenu(); saveRecipes(); savePacks(); refreshPos();
+    openRecipeStudio(name);
+  };
+}
+
+
+// keep screens exactly below the header, whatever height it wraps to
+function syncTopHeight() {
+  const tb = document.querySelector('.topbar');
+  if (tb) document.documentElement.style.setProperty('--top-h', tb.offsetHeight + 'px');
+}
+window.addEventListener('resize', syncTopHeight);
+window.addEventListener('load', syncTopHeight);
+syncTopHeight();
 
 </script>
 </body>
