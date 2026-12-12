@@ -1088,6 +1088,42 @@ body {
 .bh-btns{display:flex;flex-direction:column;gap:4px}
 .bh-btns button{background:#FDF4ED;border:1px solid #e7d6c8;color:#0F3D3E;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
 .bh-btns button:hover{background:#F26A4B;color:#fff;border-color:#F26A4B}
+
+/* Costing v2 */
+#screen-costing{max-width:1000px;margin:0 auto}
+.cs-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.cs-tile{background:#fff;border-radius:12px;padding:10px 12px;border:1px solid #f0e4d9}
+.cs-tile span{display:block;font-size:11.5px;color:#7a6a60;text-transform:uppercase;letter-spacing:.04em}
+.cs-tile b{font-size:22px;color:#0F3D3E}
+.cs-tile.ok b{color:#4A7C59}.cs-tile.warn b{color:#F26A4B}.cs-tile.mute b{color:#999}
+.cs-tabs{display:flex;gap:8px;margin-bottom:6px}
+.cs-tab{border:1px solid #e7d6c8;background:#fff;color:#0F3D3E;border-radius:99px;padding:8px 18px;font-weight:700;cursor:pointer}
+.cs-tab.active{background:#0F3D3E;color:#fff;border-color:#0F3D3E}
+.cs-group{display:flex;align-items:center;gap:8px;margin:20px 0 8px;font-weight:800;color:#F26A4B;text-transform:uppercase;font-size:12.5px;letter-spacing:.06em}
+.cs-group em{font-style:normal;background:#FDE3D9;border-radius:99px;padding:1px 9px;color:#b4472b}
+.cs-table{background:#fff;border-radius:14px;border:1px solid #f0e4d9;overflow:hidden}
+.cs-th,.cs-row>summary{display:grid;grid-template-columns:minmax(0,2.4fr) 1fr 1fr 1fr 1.1fr;gap:8px;align-items:center;padding:10px 16px}
+.cs-th{background:#FDF4ED;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#7a6a60;font-weight:700}
+.cs-th span+span,.cs-num{text-align:right}
+.cs-row{border-top:1px solid #f5ece4}
+.cs-row>summary{cursor:pointer;list-style:none;font-size:14px}
+.cs-row>summary::-webkit-details-marker{display:none}
+.cs-row>summary:hover{background:#fffaf6}
+.cs-row[open]>summary{background:#fffaf6}
+.cs-name{font-weight:700;color:#0F3D3E}
+.cs-name small,.cs-num small{display:block;font-weight:500;color:#9a8a7f;font-size:11px}
+.cs-num i{color:#ccc;font-style:normal}
+.cs-badge{display:inline-block;border-radius:99px;padding:2px 10px;font-weight:800;font-size:13px}
+.cs-badge.good{background:#dcefe2;color:#2f6b43}.cs-badge.mid{background:#fff0cc;color:#8a6a00}.cs-badge.bad{background:#fbdcd5;color:#b4472b}
+.cs-body{padding:6px 16px 14px;background:#fffaf6}
+.cs-line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed #efe3d8;font-size:13.5px}
+.cs-miss{color:#C4523A;font-weight:600}
+.cs-sub{color:#7a6a60;font-size:12.5px}
+.cs-warnbox{background:#FDE3D9;color:#b4472b;border-radius:8px;padding:7px 10px;margin:8px 0;font-size:12.5px}
+.cs-actions{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
+.cs-actions label{font-size:12px;color:#7a6a60;display:flex;flex-direction:column;gap:4px}
+.cs-actions input{width:140px;padding:7px 10px;border:1px solid #e7d6c8;border-radius:8px}
+@media(max-width:800px){.cs-tiles{grid-template-columns:repeat(3,1fr)}.cs-th,.cs-row>summary{grid-template-columns:minmax(0,2fr) 1fr 1fr 1fr;}.cs-th span:last-child,.cs-row>summary>span:last-child{display:none}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1355,12 +1391,9 @@ body {
   <!-- ===== COSTING SCREEN ===== -->
   <main class="screen costing-layout" id="screen-costing" style="display:none;">
     <div class="costing-margin-bar dash-panel">
-      <span class="dash-label">Target Profit Margin</span>
-      <div class="costing-margin-input">
-        <input type="number" id="targetMarginInput" value="60" min="0" max="99">
-        <span>%</span>
-      </div>
-      <span class="costing-margin-hint">Suggested prices below are calculated to hit this margin. Change it anytime — every product recalculates automatically.</span>
+      <span class="dash-label">Target margin</span>
+      <div class="costing-margin-input"><input type="number" id="targetMarginInput" value="60" min="0" max="99"><span>%</span></div>
+      <span class="costing-margin-hint">"Suggested" price = cost &divide; (1 &minus; margin). Change the margin and everything recalculates. Click any row to see its ingredients.</span>
     </div>
 
     <div id="costingList"></div>
@@ -3221,125 +3254,146 @@ document.getElementById('addExpenseBtn').addEventListener('click', () => {
 });
 
 // ================= COSTING SCREEN =================
+var costView = 'menu';
 function renderCostingScreen() {
   document.getElementById('targetMarginInput').value = targetMargin;
-
   const listEl = document.getElementById('costingList');
   listEl.innerHTML = '';
+  const fmt0 = n => 'Rs. ' + Math.round(n).toLocaleString();
 
-  // ---- Batches, syrups & liqueurs: cost per ml and per serve ----
-  const batchNames = Object.keys(batchRecipes).filter(n => batchRecipes[n] && batchRecipes[n].length);
-  if (batchNames.length) {
-    const bt = document.createElement('div');
-    bt.className = 'costing-category-title';
-    bt.textContent = 'Batches, Syrups & Liqueurs (cost per ml / per serve)';
-    listEl.appendChild(bt);
-    batchNames.forEach(n => {
-      const lines = batchRecipes[n];
-      const yld = expectedYields[n];
-      const per = partialCostPerBase(n);
-      const unit = ingredients[n] ? ingredients[n].baseUnit : 'ml';
-      let batchTotal = 0;
-      lines.forEach(l => { batchTotal += l.amount * partialCostPerBase(l.ingredient); });
-      const miss = Array.from(missingCostLeaves(n));
-      const real = ingredients[n] && ingredients[n].costPerBase != null;
-      const catHtml = categoryChipsHtml(costByCategory(n, yld > 0 ? yld : 1, 0, {}));
-      const card = document.createElement('div');
-      card.className = 'costing-card';
-      const serves = unit === 'ml'
-        ? [30, 45, 60].map(v => `<span>${v} ml: <strong>Rs. ${(per * v).toFixed(0)}</strong></span>`).join(' &nbsp;|&nbsp; ')
-        : '';
-      card.innerHTML = `
-        <div class="costing-card-header">
-          <h4>${n}</h4>
-          <span class="costing-menu-price">Rs. ${per.toFixed(2)} per ${unit}${miss.length ? ' so far' : (real ? '' : ' (est.)')}</span>
-        </div>
-        <div class="costing-ingredient-line"><span>Whole batch cost${miss.length ? ' (so far)' : ''}</span><span>Rs. ${batchTotal.toFixed(0)}${yld ? ` &rarr; about ${yld} ${unit}` : ''}</span></div>
-        ${serves ? `<div class="costing-ingredient-line"><span>Cost per serve</span><span>${serves}</span></div>` : ''}
-        ${catHtml}
-        ${miss.length ? `<span class="costing-missing">Still missing a cost for: ${miss.join(', ')}</span>` : ''}
-      `;
-      listEl.appendChild(card);
+  // ---- collect menu rows ----
+  const rows = [];
+  Object.keys(menu).forEach(cat => menu[cat].forEach(item => {
+    const d = calculateProductCostDetailed(item.name);
+    const other = otherCosts[item.name] || 0;
+    const cost = d.ingredientCost + other;
+    const complete = d.hasRecipe && d.complete;
+    const margin = item.price > 0 ? (item.price - cost) / item.price * 100 : 0;
+    const sugg = complete && targetMargin < 100 ? cost / (1 - targetMargin / 100) : null;
+    rows.push({ cat, item, d, other, cost, complete, margin, sugg, state: !d.hasRecipe ? 'norecipe' : (complete ? 'ok' : 'partial') });
+  }));
+  const okRows = rows.filter(r => r.state === 'ok');
+  const avgMargin = okRows.length ? okRows.reduce((t, r) => t + r.margin, 0) / okRows.length : null;
+  const prepNames = Object.keys(batchRecipes).filter(n => batchRecipes[n] && batchRecipes[n].length);
+
+  // ---- summary tiles + tabs ----
+  const top = document.createElement('div');
+  top.className = 'cs-top';
+  top.innerHTML = `
+    <div class="cs-tiles">
+      <div class="cs-tile"><span>Menu items</span><b>${rows.length}</b></div>
+      <div class="cs-tile ok"><span>Fully costed</span><b>${okRows.length}</b></div>
+      <div class="cs-tile warn"><span>Missing some costs</span><b>${rows.filter(r => r.state === 'partial').length}</b></div>
+      <div class="cs-tile mute"><span>No recipe yet</span><b>${rows.filter(r => r.state === 'norecipe').length}</b></div>
+      <div class="cs-tile"><span>Average margin</span><b>${avgMargin == null ? '-' : avgMargin.toFixed(0) + '%'}</b></div>
+      <div class="cs-tile"><span>Preparations</span><b>${prepNames.length}</b></div>
+    </div>
+    <div class="cs-tabs">
+      <button class="cs-tab ${costView === 'menu' ? 'active' : ''}" data-v="menu">Menu items</button>
+      <button class="cs-tab ${costView === 'prep' ? 'active' : ''}" data-v="prep">Syrups, liqueurs &amp; batches</button>
+    </div>`;
+  listEl.appendChild(top);
+  top.querySelectorAll('.cs-tab').forEach(btn => btn.onclick = () => { costView = btn.dataset.v; renderCostingScreen(); });
+
+  if (costView === 'menu') {
+    const order = { ok: 0, partial: 1, norecipe: 2 };
+    const groups = [['Ready: fully costed', 'ok'], ['Missing some ingredient costs', 'partial'], ['No recipe added yet', 'norecipe']];
+    groups.forEach(([title, st]) => {
+      const list = rows.filter(r => r.state === st);
+      if (!list.length) return;
+      const h = document.createElement('div');
+      h.className = 'cs-group';
+      h.innerHTML = `<span>${title}</span><em>${list.length}</em>`;
+      listEl.appendChild(h);
+      const tbl = document.createElement('div');
+      tbl.className = 'cs-table';
+      tbl.innerHTML = `<div class="cs-th"><span>Item</span><span>Cost</span><span>Price</span><span>Margin</span><span>Suggested</span></div>`;
+      list.forEach(r => {
+        const mc = r.state !== 'ok' ? '' : (r.margin >= 60 ? 'good' : (r.margin < 30 ? 'bad' : 'mid'));
+        const lines = r.d.hasRecipe ? r.d.lines.map(l => l.lineCost == null
+          ? `<div class="cs-line"><span>${l.ingredient} &middot; ${l.amount} ${l.unit}</span><span class="cs-miss">no cost yet</span></div>`
+          : `<div class="cs-line"><span>${l.ingredient} &middot; ${l.amount} ${l.unit}</span><span>${fmt0(l.lineCost)}${l.partial ? ' so far' : (l.estimated ? ' est.' : '')}</span></div>`).join('')
+          : '<p class="empty-msg" style="padding:4px 0;">No recipe linked. Add it in the Recipes tab (open the item and add ingredients) and the cost appears here.</p>';
+        const det = document.createElement('details');
+        det.className = 'cs-row';
+        det.innerHTML = `
+          <summary>
+            <span class="cs-name">${r.item.name}<small>${r.cat}</small></span>
+            <span class="cs-num">${r.state === 'norecipe' ? '<i>-</i>' : fmt0(r.cost) + (r.state === 'partial' ? '<small>so far</small>' : '')}</span>
+            <span class="cs-num">${fmt0(r.item.price)}</span>
+            <span class="cs-num">${r.state === 'ok' ? `<span class="cs-badge ${mc}">${r.margin.toFixed(0)}%</span>` : '<i>-</i>'}</span>
+            <span class="cs-num">${r.sugg != null ? fmt0(r.sugg) : '<i>-</i>'}</span>
+          </summary>
+          <div class="cs-body">
+            ${lines}
+            ${r.d.hasRecipe ? categoryChipsHtml(r.d.byCategory) : ''}
+            ${r.state === 'partial' ? `<div class="cs-warnbox">Still missing a cost for: ${r.d.missing.join(', ')}. Set them in Stock &rarr; Set Cost.</div>` : ''}
+            <div class="cs-actions">
+              <label>Other cost (electricity, packaging)<input type="number" class="other-cost-input" data-name="${r.item.name}" value="${r.other || ''}" placeholder="0"></label>
+              ${r.sugg != null ? `<button class="costing-apply-btn" data-name="${r.item.name}" data-cat="${r.cat}" data-price="${Math.round(r.sugg)}">Set menu price to ${fmt0(r.sugg)}</button>` : ''}
+            </div>
+          </div>`;
+        tbl.appendChild(det);
+      });
+      listEl.appendChild(tbl);
+    });
+  } else {
+    if (!prepNames.length) { listEl.insertAdjacentHTML('beforeend', '<p class="empty-msg">No preparations yet.</p>'); }
+    const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+    typeOrder.forEach(t => {
+      const list = prepNames.filter(n => prepType(n) === t);
+      if (!list.length) return;
+      const h = document.createElement('div');
+      h.className = 'cs-group';
+      h.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : t + 's'}</span><em>${list.length}</em>`;
+      listEl.appendChild(h);
+      const tbl = document.createElement('div');
+      tbl.className = 'cs-table cs-prep';
+      tbl.innerHTML = `<div class="cs-th"><span>Preparation</span><span>Per ml / g</span><span>30 ml</span><span>60 ml</span><span>Whole batch</span></div>`;
+      list.forEach(n => {
+        const lines = batchRecipes[n];
+        const yld = expectedYields[n];
+        const per = partialCostPerBase(n);
+        const unit = ingredients[n] ? ingredients[n].baseUnit : 'ml';
+        let total = 0; lines.forEach(l => { total += l.amount * partialCostPerBase(l.ingredient); });
+        const miss = Array.from(missingCostLeaves(n));
+        const real = ingredients[n] && ingredients[n].costPerBase != null;
+        const runs = batchState(n);
+        const det = document.createElement('details');
+        det.className = 'cs-row';
+        det.innerHTML = `
+          <summary>
+            <span class="cs-name">${n}<small>${real ? 'real cost from batches' : (miss.length ? 'partial, ' + miss.length + ' cost missing' : 'estimate')}</small></span>
+            <span class="cs-num">Rs. ${per.toFixed(2)}</span>
+            <span class="cs-num">${unit === 'ml' ? fmt0(per * 30) : '<i>-</i>'}</span>
+            <span class="cs-num">${unit === 'ml' ? fmt0(per * 60) : '<i>-</i>'}</span>
+            <span class="cs-num">${fmt0(total)}${yld ? '<small>~' + fmtAmt(yld, unit) + '</small>' : ''}</span>
+          </summary>
+          <div class="cs-body">
+            ${lines.map(l => `<div class="cs-line"><span>${l.ingredient} &middot; ${l.amount} ${ingredients[l.ingredient] ? ingredients[l.ingredient].baseUnit : ''}</span><span>${(ingredients[l.ingredient] && (ingredients[l.ingredient].costPerBase != null || effectiveCostPerBase(l.ingredient))) ? fmt0(l.amount * partialCostPerBase(l.ingredient)) : '<span class="cs-miss">no cost yet</span>'}</span></div>`).join('')}
+            ${categoryChipsHtml(costByCategory(n, yld > 0 ? yld : 1, 0, {}))}
+            ${miss.length ? `<div class="cs-warnbox">Still missing a cost for: ${miss.join(', ')}.</div>` : ''}
+            ${runs.length ? '<div class="cs-line cs-sub"><span>Batches made</span><span>' + runs.map(x => x.title + ' (' + fmtAmt(x.left, unit) + ' left)').join(', ') + '</span></div>' : ''}
+          </div>`;
+        tbl.appendChild(det);
+      });
+      listEl.appendChild(tbl);
     });
   }
 
-  Object.keys(menu).forEach(cat => {
-    if (menu[cat].length === 0) return;
-    const catTitle = document.createElement('div');
-    catTitle.className = 'costing-category-title';
-    catTitle.textContent = cat;
-    listEl.appendChild(catTitle);
-
-    menu[cat].forEach(item => {
-      const detail = calculateProductCostDetailed(item.name);
-      const other = otherCosts[item.name] || 0;
-      const totalCost = detail.ingredientCost + other;
-      const canSuggest = detail.hasRecipe && detail.complete && targetMargin < 100;
-      const suggestedPrice = canSuggest ? totalCost / (1 - targetMargin / 100) : null;
-
-      const actualProfit = item.price - totalCost;
-      const actualMargin = item.price > 0 ? (actualProfit / item.price) * 100 : 0;
-      const marginClass = actualMargin >= 60 ? 'margin-good' : (actualMargin < 30 ? 'margin-bad' : '');
-
-      const card = document.createElement('div');
-      card.className = 'costing-card';
-
-      let ingredientLinesHtml = '<p class="empty-msg" style="padding:8px 0;">No recipe linked — add one in Manage Menu first.</p>';
-      if (detail.hasRecipe) {
-        ingredientLinesHtml = detail.lines.map(l => {
-          if (l.lineCost == null) {
-            return `<div class="costing-ingredient-line"><span>${l.ingredient} — ${l.amount} ${l.unit}</span><span style="color:#C4523A;">no cost yet</span></div>`;
-          }
-          return `<div class="costing-ingredient-line"><span>${l.ingredient} — ${l.amount} ${l.unit}</span><span>Rs. ${l.lineCost.toFixed(0)}${l.partial ? ' so far (incomplete)' : (l.estimated ? ' (est.)' : '')}</span></div>`;
-        }).join('');
-      }
-
-      card.innerHTML = `
-        <div class="costing-card-header">
-          <h4>${item.name}</h4>
-          <span class="costing-menu-price">Menu price: Rs. ${item.price}</span>
-        </div>
-        ${ingredientLinesHtml}
-        ${detail.hasRecipe ? categoryChipsHtml(detail.byCategory) : ''}
-        <div class="costing-other-cost-row">
-          <span>Other cost (electricity, packaging, etc.)</span>
-          <input type="number" class="other-cost-input" data-name="${item.name}" value="${other || ''}" placeholder="0">
-        </div>
-        <div class="costing-totals">
-          <span class="costing-total-cost">${detail.hasRecipe && !detail.complete ? 'Cost so far (partial)' : 'Total cost'}: Rs. ${totalCost.toFixed(0)}${detail.estimated && detail.complete ? ' (incl. estimates)' : ''}</span>
-          ${canSuggest ? `<span class="costing-suggested">Suggested price: Rs. ${suggestedPrice.toFixed(0)}</span>` : (detail.hasRecipe && !detail.complete ? `<span class="costing-missing">Still missing a cost for: ${detail.missing.join(', ')}</span>` : '<span class="empty-msg">Link a recipe to see suggested price</span>')}
-          ${(detail.hasRecipe && detail.complete) ? `<span class="costing-actual-margin ${marginClass}">Current margin: ${actualMargin.toFixed(1)}%</span>` : ''}
-          ${canSuggest ? `<button class="costing-apply-btn" data-name="${item.name}" data-cat="${cat}" data-price="${Math.round(suggestedPrice)}">Apply Rs. ${Math.round(suggestedPrice)} to menu</button>` : ''}
-        </div>
-      `;
-      listEl.appendChild(card);
-    });
-  });
-
-  // Wire up other-cost inputs
   listEl.querySelectorAll('.other-cost-input').forEach(input => {
     input.addEventListener('change', () => {
       const name = input.dataset.name;
       const val = Number(input.value) || 0;
-      if (val > 0) otherCosts[name] = val;
-      else delete otherCosts[name];
+      if (val > 0) otherCosts[name] = val; else delete otherCosts[name];
       saveOtherCosts();
       renderCostingScreen();
     });
   });
-
-  // Wire up apply-price buttons
   listEl.querySelectorAll('.costing-apply-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const name = btn.dataset.name;
-      const cat = btn.dataset.cat;
-      const newPrice = Number(btn.dataset.price);
-      const product = menu[cat].find(p => p.name === name);
-      if (product) {
-        product.price = newPrice;
-        saveMenu();
-        renderCostingScreen();
-      }
+      const product = menu[btn.dataset.cat].find(p => p.name === btn.dataset.name);
+      if (product) { product.price = Number(btn.dataset.price); saveMenu(); renderCostingScreen(); }
     });
   });
 }
@@ -4966,6 +5020,35 @@ function seedTestingRuns() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedTestingRuns(); } catch (e) { console.error(e); }
+
+// ---- Clean-up of duplicate / inconsistent names (one-time) ----
+function renamePreparation(oldName, newName) {
+  if (batchRecipes[oldName] && !batchRecipes[newName]) { batchRecipes[newName] = batchRecipes[oldName]; }
+  delete batchRecipes[oldName];
+  batchLog.forEach(function (b) { if (b.output === oldName) b.output = newName; });
+  renameIngredientEverywhere(oldName, newName);
+}
+function cleanupNames1() {
+  if (localStorage.getItem('fineapple_cleanup1')) return;
+  // 1. one spelling: Biriyani
+  renameIngredientEverywhere('Biryani Masala Mix', 'Biriyani Masala Mix');
+  renamePreparation('Biryani Spice Tincture', 'Biriyani Spice Tincture');
+  // 2. "Sugar Syrup" (1000 g + 600 ml) duplicated "Sugar Syrup 1:1" - keep the 1:1 one, drop the unused duplicate
+  var used = Object.keys(recipes).concat(Object.keys(batchRecipes)).some(function (k) {
+    return k !== 'Sugar Syrup' && (recipes[k] || batchRecipes[k]).some(function (l) { return l.ingredient === 'Sugar Syrup'; });
+  });
+  var made = batchLog.some(function (b) { return b.output === 'Sugar Syrup'; });
+  if (!used && !made) {
+    delete batchRecipes['Sugar Syrup']; delete expectedYields['Sugar Syrup'];
+    if (ingredients['Sugar Syrup'] && ingredients['Sugar Syrup'].baseQty === 0) delete ingredients['Sugar Syrup'];
+  }
+  // 3. category fixes
+  if (ingredients['Coconut Water'] && !ingredients['Coconut Water'].category) ingredients['Coconut Water'].category = 'Fruit & Juice';
+  saveIngredients(); saveBatchRecipes(); saveBatchLog(); saveExpectedYields();
+  localStorage.setItem('fineapple_cleanup1', '1');
+}
+try { cleanupNames1(); } catch (e) { console.error(e); }
+
 </script>
 </body>
 </html>
