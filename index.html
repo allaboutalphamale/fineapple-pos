@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fineapple POS</title>
-<style>
-:root {
+<style>:root {
   --teal: #0F3D3E;
   --sand: #FDF4ED;
   --orange: #F26A4B;
@@ -1077,6 +1076,18 @@ body {
 .rc-prep .rc2-body{gap:6px}
 @media(max-width:900px){.pr-layout{grid-template-columns:1fr}.pr-make{position:static}}
 
+/* per-batch tracking */
+.pr-batches{margin:10px 0 4px;border-top:1px dashed #e7d6c8;padding-top:8px;display:flex;flex-direction:column;gap:5px}
+.pr-batch{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12.5px;color:#0F3D3E}
+.pr-batch.done{opacity:.5}
+.pr-batch .pb-n{font-weight:700}
+.bs-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.bs-use{background:#4A7C59;color:#fff}.bs-wait{background:#FDE3D9;color:#b4472b}.bs-done{background:#eee;color:#777}
+.bt-bar{height:6px;background:#f0e4d9;border-radius:9px;margin:6px 0;overflow:hidden}
+.bt-bar i{display:block;height:100%;background:#4A7C59}
+.bh-btns{display:flex;flex-direction:column;gap:4px}
+.bh-btns button{background:#FDF4ED;border:1px solid #e7d6c8;color:#0F3D3E;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.bh-btns button:hover{background:#F26A4B;color:#fff;border-color:#F26A4B}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1394,6 +1405,8 @@ body {
         </div>
         <label class="pr-lbl">Date made</label>
         <input type="date" id="batchDateInput">
+        <label class="pr-lbl">Batch name / note (optional)</label>
+        <input type="text" id="batchLabelInput" placeholder="e.g. week 2, pineapple peel version">
         <button id="runBatchBtn" class="btn-checkout">Save batch &amp; update stock</button>
       </aside>
 
@@ -1482,8 +1495,7 @@ body {
     </div>
   </div>
 
-  <script>
-// If the chart library can't load (no internet), keep everything else working.
+  <script>// If the chart library can't load (no internet), keep everything else working.
 if (typeof Chart === 'undefined') { window.Chart = function () { this.destroy = function () {}; this.update = function () {}; }; }
 
 // ===== FINEAPPLE POS =====
@@ -3528,6 +3540,15 @@ function renderProductionScreen() {
   renderRunBatchSelect();
 }
 
+function batchLinesHtml(name) {
+  var st = batchState(name);
+  if (!st.length) return '';
+  var unit = ingredients[name] ? ingredients[name].baseUnit : 'ml';
+  var fd = function (d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  return '<div class="pr-batches">' + st.slice().reverse().map(function (x) {
+    return '<div class="pr-batch ' + (x.status === 'Finished' ? 'done' : '') + '"><span class="pb-n">' + x.title + '</span><span>' + fd(x.b.date) + '</span><span>made ' + fmtAmt(x.made, unit) + '</span><b>' + fmtAmt(x.left, unit) + ' left</b>' + batchStatusChip(x.status) + '</div>';
+  }).join('') + '</div>';
+}
 function renderBatchRecipeList() {
   const listEl = document.getElementById('batchRecipeList');
   listEl.innerHTML = '';
@@ -3567,6 +3588,7 @@ function renderBatchRecipeList() {
       <div class="pr-sub">${costTxt}${yTxt ? ' &middot; ' + yTxt : ''}</div>
       <div class="pr-sub">${last ? `Last made ${fd(last.date)} &middot; ${last.actualYield} ${last.unit}` : 'Not made yet'}</div>
       <div class="pr-pills">${pills || '<span class="empty-msg">No ingredients yet</span>'}</div>
+      ${batchLinesHtml(outputName)}
       <div class="pr-actions">
         <button class="pr-make-btn" data-output="${outputName}">Make this</button>
         <details class="pr-edit"><summary>Edit recipe</summary>
@@ -3762,6 +3784,7 @@ document.getElementById('runBatchBtn').addEventListener('click', () => {
     id: Date.now().toString(),
     date: dateInputToIso(document.getElementById('batchDateInput').value),
     output: name,
+    label: (document.getElementById('batchLabelInput') ? document.getElementById('batchLabelInput').value.trim() : ''),
     actualYield: yieldAmount,
     unit: yieldUnit,
     totalCost: totalCost,
@@ -3773,6 +3796,7 @@ document.getElementById('runBatchBtn').addEventListener('click', () => {
   alert(`Produced ${yieldAmount} ${yieldUnit} of ${name} at Rs. ${batchCostPerBase.toFixed(3)}/${out.baseUnit}.\nRaw ingredients deducted from stock.`);
 
   document.getElementById('actualYieldInput').value = '';
+  if (document.getElementById('batchLabelInput')) document.getElementById('batchLabelInput').value = '';
   renderProductionScreen();
 });
 
@@ -3795,6 +3819,34 @@ function prepType(name) {
   return 'Batch';
 }
 
+
+// Per-batch tracking: oldest batch is used first. Remaining is worked out from what is left in stock.
+function batchState(name) {
+  var runs = batchLog.filter(function (b) { return b.output === name; })
+    .sort(function (x, y) { return String(x.date).localeCompare(String(y.date)) || String(x.id).localeCompare(String(y.id)); });
+  var ing = ingredients[name];
+  var pool = ing ? Math.max(ing.baseQty, 0) : 0;
+  var list = runs.map(function (b, i) {
+    return { b: b, no: i + 1, made: toBaseQty(b.actualYield, b.unit), left: 0 };
+  });
+  for (var i = list.length - 1; i >= 0; i--) {   // newest batches keep the stock; oldest are used up first
+    var take = Math.min(list[i].made, pool);
+    list[i].left = take; pool -= take;
+  }
+  var inUseSet = false;
+  list.forEach(function (x) {
+    if (x.left <= 0.0001) x.status = 'Finished';
+    else if (!inUseSet) { x.status = 'In use'; inUseSet = true; }
+    else x.status = 'Waiting';
+    x.title = 'Batch ' + x.no + (x.b.label ? ' \u00b7 ' + x.b.label : '');
+  });
+  return list;
+}
+function batchStatusChip(st) {
+  var cls = st === 'In use' ? 'bs-use' : (st === 'Waiting' ? 'bs-wait' : 'bs-done');
+  return '<span class="bs-chip ' + cls + '">' + st + '</span>';
+}
+
 function renderBatchHistory() {
   const listEl = document.getElementById('batchHistoryList');
   listEl.innerHTML = '';
@@ -3802,26 +3854,55 @@ function renderBatchHistory() {
     listEl.innerHTML = '<p class="empty-msg">No batches made yet.</p>';
     return;
   }
+  var stateById = {};
+  Object.keys(batchRecipes).concat(batchLog.map(function (b) { return b.output; })).forEach(function (n) {
+    if (stateById['_' + n]) return; stateById['_' + n] = 1;
+    batchState(n).forEach(function (x) { stateById[x.b.id] = x; });
+  });
   [...batchLog].sort((x, y) => String(y.date).localeCompare(String(x.date))).forEach(b => {
+    const st = stateById[b.id];
     const row = document.createElement('div');
     row.className = 'batch-history-row';
     const date = new Date(b.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const unit = ingredients[b.output] ? ingredients[b.output].baseUnit : b.unit;
     const used = (b.inputs || []).map(i => `<span class="pr-pill">${i.ingredient} <b>${i.amount} ${ingredients[i.ingredient] ? ingredients[i.ingredient].baseUnit : ''}</b></span>`).join('');
+    const pct = st && st.made ? Math.round(st.left / st.made * 100) : 0;
     row.innerHTML = `
       <div class="ph-date">${date}</div>
       <div class="ph-body">
-        <div class="ph-title"><span class="alx-tag">${prepType(b.output)}</span><strong>${b.output}</strong><span class="ph-made">made ${b.actualYield} ${b.unit}</span></div>
+        <div class="ph-title"><span class="alx-tag">${prepType(b.output)}</span><strong>${b.output}</strong>${st ? '<span class="ph-made">' + st.title + '</span>' + batchStatusChip(st.status) : ''}</div>
+        <div class="pr-sub">Made ${b.actualYield} ${b.unit}${st ? ' &middot; <b>' + fmtAmt(st.left, unit) + ' left</b> (' + pct + '%) &middot; used ' + fmtAmt(st.made - st.left, unit) : ''}</div>
+        <div class="bt-bar"><i style="width:${pct}%"></i></div>
         <div class="pr-pills">${used}</div>
         <div class="pr-sub">Cost Rs. ${b.totalCost.toFixed(0)} &middot; Rs. ${b.costPerBase.toFixed(2)} per ${b.unit}</div>
       </div>
-      <button class="si-cost-btn bh-date-btn">Change date</button>
+      <div class="bh-btns"><button class="si-cost-btn bh-date-btn">Change date</button><button class="si-cost-btn bh-name-btn">Name</button><button class="si-cost-btn bh-yield-btn">Fix yield</button></div>
     `;
     row.querySelector('.bh-date-btn').onclick = () => {
       const v = prompt('Date this batch was made (YYYY-MM-DD, e.g. 2026-12-10):', isoToDateInput(b.date));
       if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return;
       b.date = dateInputToIso(v.trim());
       saveBatchLog();
-      renderBatchHistory();
+      renderProductionScreen();
+    };
+    row.querySelector('.bh-name-btn').onclick = () => {
+      const v = prompt('Name / note for this batch (e.g. "Pineapple peel version"):', b.label || '');
+      if (v === null) return;
+      b.label = v.trim(); saveBatchLog(); renderProductionScreen();
+    };
+    row.querySelector('.bh-yield-btn').onclick = () => {
+      const v = prompt('Real amount you got from this batch (' + b.unit + '):', b.actualYield);
+      const n = Number(v);
+      if (!v || !n || n <= 0) return;
+      const diff = toBaseQty(n, b.unit) - toBaseQty(b.actualYield, b.unit);
+      if (ingredients[b.output]) {
+        const ing = ingredients[b.output];
+        ing.baseQty += diff;
+        saveIngredients();
+      }
+      b.actualYield = n;
+      b.costPerBase = b.totalCost / toBaseQty(n, b.unit);
+      saveBatchLog(); renderProductionScreen();
     };
     listEl.appendChild(row);
   });
@@ -4555,6 +4636,7 @@ function renderPrepSection(rail, head, grid) {
         <div class="rc2-priceline"><b>${per != null ? 'Rs. ' + per.toFixed(2) + ' / ' + (ing ? ing.baseUnit : 'ml') : 'cost ?'}</b><span class="rc2-margin">${ing ? fmtAmt(Math.max(ing.baseQty, 0), ing.baseUnit) : '0'} in stock</span></div>
         <div class="rc2-meta">${last ? 'Last made ' + fd(last.date) + ' - ' + last.actualYield + ' ' + last.unit : 'Not made yet'}${alc > 0 ? ' &middot; ' + (alc * 100).toFixed(0) + ' ml alcohol per 100 ml' : ''}</div>
         <div class="rc-lines">${lines.map(l => `<div class="rc-line"><span>${l.ingredient}</span><b>${l.amount} ${ingredients[l.ingredient] ? ingredients[l.ingredient].baseUnit : ''}</b></div>`).join('')}</div>
+        ${batchLinesHtml(n)}
         </div>`;
       row.appendChild(card);
     });
@@ -4884,7 +4966,6 @@ function seedTestingRuns() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedTestingRuns(); } catch (e) { console.error(e); }
-
 </script>
 </body>
 </html>
