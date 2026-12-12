@@ -862,6 +862,9 @@ body {
 .alc-card summary{cursor:pointer;font-weight:600;color:#4A7C59;padding:4px 0}
 .alc-adj{margin-top:10px}
 
+.si-ledger{display:block;font-size:12px;color:#555;margin-top:3px}
+.si-inside{color:#4A7C59;font-weight:600}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -2605,6 +2608,42 @@ document.getElementById('recipeSaveBtn').addEventListener('click', () => {
   document.getElementById('recipeOverlay').style.display = 'none';
 });
 
+
+// One-line movement summary for the Stock tab: bought / made, used in preparations, sold, left, and where it now sits.
+function buildStockCtx() {
+  const orders = getSavedOrders();
+  const prepared = Object.keys(batchRecipes).map(n => ({ name: n, content: rawContent(n) })).filter(p => p.content);
+  return { orders, prepared };
+}
+function stockLedgerHtml(name, ctx) {
+  const ing = ingredients[name]; const ub = ing.baseUnit;
+  const isBatch = !!batchRecipes[name] || batchLog.some(b => b.output === name);
+  let inAmt = 0;
+  if (isBatch) batchLog.forEach(b => { if (b.output === name) inAmt += toBaseQty(b.actualYield, b.unit); });
+  else purchases.forEach(p => { if (p.kind !== 'asset' && p.item === name) inAmt += toBaseQty(p.qty, p.unit); });
+  let usedPrep = 0;
+  batchLog.forEach(r => (r.inputs || []).forEach(i => { if (i.ingredient === name) usedPrep += i.amount; }));
+  let sold = 0, soldVia = 0;
+  ctx.orders.forEach(o => (o.items || []).forEach(it => (recipes[it.name] || []).forEach(l => {
+    if (l.ingredient === name) sold += l.amount * it.qty;
+    else if (!isBatch) { const pc = ctx.prepared.find(p => p.name === l.ingredient); if (pc && pc.content[name]) soldVia += pc.content[name] * l.amount * it.qty; }
+  })));
+  const inside = [];
+  if (!isBatch) ctx.prepared.forEach(p => {
+    if (!p.content[name] || !ingredients[p.name]) return;
+    const q = ingredients[p.name].baseQty;
+    if (q > 0) inside.push(`${p.name} ${fmtAmt(q, ingredients[p.name].baseUnit)}`);
+  });
+  const parts = [];
+  parts.push((isBatch ? 'Made ' : 'Bought ') + fmtAmt(inAmt, ub));
+  parts.push('Used in preparations ' + fmtAmt(usedPrep, ub));
+  parts.push('Sold ' + fmtAmt(sold + soldVia, ub));
+  parts.push('<strong>Left ' + fmtAmt(ing.baseQty, ub) + '</strong>');
+  let html = '<div class="si-ledger">' + parts.join(' &middot; ') + '</div>';
+  if (inside.length) html += '<div class="si-ledger si-inside">Now inside: ' + inside.join(', ') + '</div>';
+  return html;
+}
+
 // ================= STOCK SCREEN =================
 function renderStockScreen() {
   const listEl = document.getElementById('stockList');
@@ -2623,6 +2662,7 @@ function renderStockScreen() {
     listEl.innerHTML = '<p class="empty-msg">No ingredients added yet.</p>';
     return;
   }
+  const stockCtx = buildStockCtx();
   CATEGORIES.forEach(cat => {
    const inCat = names.filter(n => getCategory(n) === cat);
    if (inCat.length === 0) return;
@@ -2645,6 +2685,7 @@ function renderStockScreen() {
         ${isLow ? '<span class="si-warning">LOW STOCK</span>' : ''}
         ${ing.baseQty < 0 ? '<span class="si-warning">NEGATIVE - not made/bought yet</span>' : ''}
         ${value != null ? `<span class="si-value">Value: Rs. ${value.toLocaleString()}</span>` : '<span class="si-value" style="color:#C4523A;">No cost set</span>'}
+        ${stockLedgerHtml(name, stockCtx)}
       </div>
       <div class="si-actions">
         <span class="si-qty">${formatQty(ing.baseQty, family)}</span>
