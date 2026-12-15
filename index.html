@@ -5083,6 +5083,28 @@ function seedCoconutInfusion1() {
 }
 try { seedCoconutInfusion1(); } catch (e) { console.error(e); }
 
+// Dairy products Kalana photographed at the shop (15 Dec 2026): brand, pack size and printed price (MRP). Added to Stock with cost set, 0 in stock.
+function seedDairyPrices1() {
+  var FLAG = 'fineapple_seed_dairy1';
+  if (localStorage.getItem(FLAG)) return;
+  var items = [
+    { name: 'Kotmale Full Cream Fresh Milk (180 ml)', unit: 'ml', size: 180, price: 140 },
+    { name: 'Kotmale Funky Faluda Milk (180 ml)', unit: 'ml', size: 180, price: 140 },
+    { name: 'Nestle Milkmaid (390 g)', unit: 'g', size: 390, price: 790 },
+    { name: 'Happy Cow Cream Cheese (150 g)', unit: 'g', size: 150, price: 1590 },
+    { name: 'Anchor Peach Apricot Yoghurt (100 g)', unit: 'g', size: 100, price: 190 },
+    { name: 'Anchor Newdale Set Kiri (450 g)', unit: 'g', size: 450, price: 420 }
+  ];
+  items.forEach(function (it) {
+    if (ingredients[it.name]) return;
+    ingredients[it.name] = { baseQty: 0, baseUnit: it.unit, minLevel: null, costPerBase: it.price / it.size, category: 'Dairy & Milk' };
+  });
+  saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedDairyPrices1(); } catch (e) { console.error(e); }
+
+
 
 
 </script>
