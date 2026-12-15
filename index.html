@@ -5069,6 +5069,21 @@ function fixKiriPaniYield1() {
 }
 try { fixKiriPaniYield1(); } catch (e) { console.error(e); }
 
+// Coconut Rum Infusion: Kalana's real batch (white rum + coconut oil + coconut flakes) gave 257. Flakes came from one coconut = Rs 200.
+function seedCoconutInfusion1() {
+  var FLAG = 'fineapple_seed_coconut1';
+  if (localStorage.getItem(FLAG)) return;
+  if (!batchRecipes['Coconut Rum Infusion']) return;
+  if (batchLog.some(function (b) { return b.output === 'Coconut Rum Infusion'; })) { localStorage.setItem(FLAG, '1'); return; }
+  recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: 'Coconut Flakes', qty: 40, unit: 'g', total: 200, category: '', note: 'Flakes from 1 coconut, Rs 200' });
+  logSeedRun('seed-coconut-infusion', 'Coconut Rum Infusion', 257);
+  expectedYields['Coconut Rum Infusion'] = 257;
+  saveIngredients(); saveBatchLog(); savePurchases(); saveExpectedYields();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedCoconutInfusion1(); } catch (e) { console.error(e); }
+
+
 
 </script>
 </body>
