@@ -5049,6 +5049,27 @@ function cleanupNames1() {
 }
 try { cleanupNames1(); } catch (e) { console.error(e); }
 
+// Kalana's real Kiri Pani (mango-infused vodka) yield: 227 (was my 300 guess). One-time, only if still the guess.
+function fixKiriPaniYield1() {
+  if (localStorage.getItem('fineapple_fix_kiri1')) return;
+  var runs = batchLog.filter(function (b) { return b.output === 'Kiri Pani' && b.actualYield === 300; });
+  if (runs.length === 1) {
+    var b = runs[0], diff = 227 - 300;
+    if (ingredients['Kiri Pani']) {
+      var ing = ingredients['Kiri Pani'];
+      ing.baseQty += diff;
+      if (ing.baseQty > 0 && b.totalCost) ing.costPerBase = b.totalCost / 227;
+    }
+    b.actualYield = 227;
+    b.costPerBase = b.totalCost / 227;
+    expectedYields['Kiri Pani'] = 227;
+    saveIngredients(); saveBatchLog(); saveExpectedYields();
+  }
+  localStorage.setItem('fineapple_fix_kiri1', '1');
+}
+try { fixKiriPaniYield1(); } catch (e) { console.error(e); }
+
+
 </script>
 </body>
 </html>
