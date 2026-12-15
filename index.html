@@ -2939,6 +2939,7 @@ function stockLedgerHtml(name, ctx) {
   parts.push('<strong>Left ' + fmtAmt(ing.baseQty, ub) + '</strong>');
   let html = '<div class="si-ledger">' + parts.join(' &middot; ') + '</div>';
   if (inside.length) html += '<div class="si-ledger si-inside">Now inside: ' + inside.join(', ') + '</div>';
+  if (ing.note) html += '<div class="si-ledger si-ref">' + String(ing.note).replace(/</g, '&lt;') + '</div>';
   if (ing.shopPrice) html += '<div class="si-ledger si-ref">Shop price kept: Rs ' + ing.shopPrice.price + ' for ' + ing.shopPrice.size + ' ' + ub + ' &middot; ' + ing.shopPrice.date + '</div>';
   return html;
 }
@@ -5105,6 +5106,35 @@ function seedDairyPrices1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedDairyPrices1(); } catch (e) { console.error(e); }
+
+// Gifts: 3 Monin syrups (700 ml) + Migros matcha drink powder (130 g). Gift = Rs 0 spent, but a demo/estimated price is set for costing.
+function seedGiftItems1() {
+  var FLAG = 'fineapple_seed_gifts1';
+  if (localStorage.getItem(FLAG)) return;
+  var items = [
+    { name: 'Monin Irish Syrup (700 ml)', qty: 700, unit: 'ml', est: 4500, cat: 'Syrups & Batches',
+      note: 'GIFT. Estimated price Rs 4,500 / 700 ml (demo, to be replaced). Made 26 Mar 2025, expires 25 Mar 2028. Monin tip: 20-25 ml per drink; 100 ml has 80 g sugar.' },
+    { name: 'Monin Tiramisu Syrup (700 ml)', qty: 700, unit: 'ml', est: 4500, cat: 'Syrups & Batches',
+      note: 'GIFT. Estimated price Rs 4,500 / 700 ml (demo, to be replaced). Made 12 Nov 2025, expires 11 Nov 2028. Monin tip: 10 ml with 120 ml milk; contains coffee, cocoa and hazelnut extract.' },
+    { name: 'Monin Creme Brulee Syrup (700 ml)', qty: 700, unit: 'ml', est: 4500, cat: 'Syrups & Batches',
+      note: 'GIFT. Estimated price Rs 4,500 / 700 ml (demo, to be replaced). Made 29 Aug 2024, expires 29 Aug 2027. Monin tip: 20-30 ml per drink; contains vanilla extract.' },
+    { name: 'Migros Matcha Drink Powder (10 x 13 g)', qty: 130, unit: 'g', est: 2250, cat: 'Coffee & Tea',
+      note: 'GIFT from Switzerland. Estimated price Rs 2,250 per box (about CHF 5.90, demo). 10 sachets of 13 g. 1 sachet in 250 ml hot or cold milk or oat drink, whisk or froth. Sweetened: inulin, sugar, matcha 10%, coconut and rapeseed oil, natural flavour. May contain gluten. 292 kcal per 100 g.' }
+  ];
+  items.forEach(function (it) {
+    if (!ingredients[it.name]) recordPurchase({ date: todayStr(), supplier: 'Gift', billNo: '', kind: 'ingredient', item: it.name, qty: it.qty, unit: it.unit, total: 0, category: '', note: 'Gift, no cost paid' });
+    var ing = ingredients[it.name];
+    if (!ing) return;
+    if (ing.costPerBase == null) ing.costPerBase = it.est / it.qty;
+    ing.category = it.cat;
+    ing.note = it.note;
+    ing.estPrice = true;
+  });
+  saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedGiftItems1(); } catch (e) { console.error(e); }
+
 // Backfill: remember the printed shop price on those items for good (it stays even when the average cost changes with later purchases)
 (function () {
   var ref = { 'Kotmale Full Cream Fresh Milk (180 ml)': [140, 180], 'Kotmale Funky Faluda Milk (180 ml)': [140, 180], 'Nestle Milkmaid (390 g)': [790, 390],
