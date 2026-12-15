@@ -1124,6 +1124,7 @@ body {
 .cs-actions label{font-size:12px;color:#7a6a60;display:flex;flex-direction:column;gap:4px}
 .cs-actions input{width:140px;padding:7px 10px;border:1px solid #e7d6c8;border-radius:8px}
 @media(max-width:800px){.cs-tiles{grid-template-columns:repeat(3,1fr)}.cs-th,.cs-row>summary{grid-template-columns:minmax(0,2fr) 1fr 1fr 1fr;}.cs-th span:last-child,.cs-row>summary>span:last-child{display:none}}
+.si-ref{color:#4A7C59;font-size:12px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -2938,6 +2939,7 @@ function stockLedgerHtml(name, ctx) {
   parts.push('<strong>Left ' + fmtAmt(ing.baseQty, ub) + '</strong>');
   let html = '<div class="si-ledger">' + parts.join(' &middot; ') + '</div>';
   if (inside.length) html += '<div class="si-ledger si-inside">Now inside: ' + inside.join(', ') + '</div>';
+  if (ing.shopPrice) html += '<div class="si-ledger si-ref">Shop price kept: Rs ' + ing.shopPrice.price + ' for ' + ing.shopPrice.size + ' ' + ub + ' &middot; ' + ing.shopPrice.date + '</div>';
   return html;
 }
 
@@ -5097,12 +5099,22 @@ function seedDairyPrices1() {
   ];
   items.forEach(function (it) {
     if (ingredients[it.name]) return;
-    ingredients[it.name] = { baseQty: 0, baseUnit: it.unit, minLevel: null, costPerBase: it.price / it.size, category: 'Dairy & Milk' };
+    ingredients[it.name] = { baseQty: 0, baseUnit: it.unit, minLevel: null, costPerBase: it.price / it.size, category: 'Dairy & Milk', shopPrice: { price: it.price, size: it.size, date: '15 Dec 2026' } };
   });
   saveIngredients();
   localStorage.setItem(FLAG, '1');
 }
 try { seedDairyPrices1(); } catch (e) { console.error(e); }
+// Backfill: remember the printed shop price on those items for good (it stays even when the average cost changes with later purchases)
+(function () {
+  var ref = { 'Kotmale Full Cream Fresh Milk (180 ml)': [140, 180], 'Kotmale Funky Faluda Milk (180 ml)': [140, 180], 'Nestle Milkmaid (390 g)': [790, 390],
+    'Happy Cow Cream Cheese (150 g)': [1590, 150], 'Anchor Peach Apricot Yoghurt (100 g)': [190, 100], 'Anchor Newdale Set Kiri (450 g)': [420, 450] };
+  var changed = false;
+  Object.keys(ref).forEach(function (n) {
+    if (ingredients[n] && !ingredients[n].shopPrice) { ingredients[n].shopPrice = { price: ref[n][0], size: ref[n][1], date: '15 Dec 2026' }; changed = true; }
+  });
+  if (changed) saveIngredients();
+})();
 
 
 
