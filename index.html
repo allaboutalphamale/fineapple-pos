@@ -5179,6 +5179,26 @@ function seedColdFoamRecipes1() {
 }
 try { seedColdFoamRecipes1(); } catch (e) { console.error(e); }
 
+// Iced Latte costing (16 Dec 2026): double espresso shot Rs 350, fresh milk Rs 550 per litre, 15 ml syrup, Rs 50 ice. Recipe = shot + 200 ml milk + 15 ml syrup.
+function seedIcedLatte1() {
+  var FLAG = 'fineapple_seed_latte1';
+  if (localStorage.getItem(FLAG)) return;
+  if (!ingredients['Double Espresso Shot']) ingredients['Double Espresso Shot'] = { baseQty: 0, baseUnit: 'pcs', minLevel: null, costPerBase: 350, category: 'Coffee & Tea', note: 'Cost Rs 350 per double shot (16 Dec 2026, provisional)' };
+  if (ingredients['Milk']) { ingredients['Milk'].costPerBase = 550 / 1000; ingredients['Milk'].note = 'Fresh milk Rs 550 per 1 L (16 Dec 2026)'; }
+  if (!recipes['Iced Latte'] || !recipes['Iced Latte'].length) {
+    recipes['Iced Latte'] = [
+      { ingredient: 'Double Espresso Shot', amount: 1 },
+      { ingredient: 'Milk', amount: 200 },
+      { ingredient: 'Monin Creme Brulee Syrup (700 ml)', amount: 15 }
+    ];
+  }
+  otherCosts['Iced Latte'] = 50;   // ice
+  saveIngredients(); saveRecipes(); saveOtherCosts();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedIcedLatte1(); } catch (e) { console.error(e); }
+
+
 
 // Backfill: remember the printed shop price on those items for good (it stays even when the average cost changes with later purchases)
 (function () {
