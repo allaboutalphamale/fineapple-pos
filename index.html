@@ -1125,6 +1125,10 @@ body {
 .cs-actions input{width:140px;padding:7px 10px;border:1px solid #e7d6c8;border-radius:8px}
 @media(max-width:800px){.cs-tiles{grid-template-columns:repeat(3,1fr)}.cs-th,.cs-row>summary{grid-template-columns:minmax(0,2fr) 1fr 1fr 1fr;}.cs-th span:last-child,.cs-row>summary>span:last-child{display:none}}
 .si-ref{color:#4A7C59;font-size:12px}
+
+.pr-notes{margin:8px 0;font-size:12.5px;color:#0F3D3E}
+.pr-notes summary{cursor:pointer;font-weight:700;color:#F26A4B}
+.pr-notes p{margin:6px 0 0;line-height:1.5;background:#FDF4ED;border-radius:8px;padding:8px 10px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -3342,13 +3346,13 @@ function renderCostingScreen() {
     });
   } else {
     if (!prepNames.length) { listEl.insertAdjacentHTML('beforeend', '<p class="empty-msg">No preparations yet.</p>'); }
-    const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+    const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Foam', 'Batch'];
     typeOrder.forEach(t => {
       const list = prepNames.filter(n => prepType(n) === t);
       if (!list.length) return;
       const h = document.createElement('div');
       h.className = 'cs-group';
-      h.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : t + 's'}</span><em>${list.length}</em>`;
+      h.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : (t === 'Foam' ? 'Cold foams &amp; custard' : t + 's')}</span><em>${list.length}</em>`;
       listEl.appendChild(h);
       const tbl = document.createElement('div');
       tbl.className = 'cs-table cs-prep';
@@ -3597,6 +3601,11 @@ function renderProductionScreen() {
   renderRunBatchSelect();
 }
 
+function prepNotesHtml(name) {
+  var m = recipeMeta[name];
+  if (!m || !m.notes) return '';
+  return '<details class="pr-notes"><summary>Method &amp; notes</summary><p>' + String(m.notes).replace(/</g, '&lt;') + '</p></details>';
+}
 function batchLinesHtml(name) {
   var st = batchState(name);
   if (!st.length) return '';
@@ -3615,14 +3624,14 @@ function renderBatchRecipeList() {
     return;
   }
 
-  const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+  const typeOrder = ['Liqueur', 'Infusion', 'Syrup', 'Foam', 'Batch'];
   const groupsP = {};
   names.forEach(n => { const t = prepType(n); (groupsP[t] = groupsP[t] || []).push(n); });
   typeOrder.forEach(t => {
     if (!groupsP[t]) return;
     const gh = document.createElement('div');
     gh.className = 'pr-group';
-    gh.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : t + (t === 'Syrup' ? 's' : 's')}</span><em>${groupsP[t].length}</em>`;
+    gh.innerHTML = `<span>${t === 'Batch' ? 'Other preparations' : (t === 'Foam' ? 'Cold foams &amp; custard' : t + 's')}</span><em>${groupsP[t].length}</em>`;
     listEl.appendChild(gh);
     const wrap = document.createElement('div');
     wrap.className = 'pr-cards';
@@ -3645,6 +3654,7 @@ function renderBatchRecipeList() {
       <div class="pr-sub">${costTxt}${yTxt ? ' &middot; ' + yTxt : ''}</div>
       <div class="pr-sub">${last ? `Last made ${fd(last.date)} &middot; ${last.actualYield} ${last.unit}` : 'Not made yet'}</div>
       <div class="pr-pills">${pills || '<span class="empty-msg">No ingredients yet</span>'}</div>
+      ${prepNotesHtml(outputName)}
       ${batchLinesHtml(outputName)}
       <div class="pr-actions">
         <button class="pr-make-btn" data-output="${outputName}">Make this</button>
@@ -3872,6 +3882,7 @@ function isoToDateInput(iso) {
 function prepType(name) {
   if (/liqueur|liquor/i.test(name)) return 'Liqueur';
   if (/infusion|tincture/i.test(name)) return 'Infusion';
+  if (/foam|custard|cream/i.test(name)) return 'Foam';
   if (/syrup/i.test(name)) return 'Syrup';
   return 'Batch';
 }
@@ -4669,14 +4680,14 @@ function renderPrepSection(rail, head, grid) {
   head.innerHTML = `<div class="rc-sec-title"><h3>Preparations</h3><span>${names.length} recipes - liqueurs, infusions, syrups, juices</span></div>
     <button class="rc-add-here" id="rcOpenProd">Open Production</button>`;
   document.getElementById('rcOpenProd').onclick = () => showScreen('production');
-  const order = ['Liqueur', 'Infusion', 'Syrup', 'Batch'];
+  const order = ['Liqueur', 'Infusion', 'Syrup', 'Foam', 'Batch'];
   const groups = {};
   names.forEach(n => { const t = prepType(n); (groups[t] = groups[t] || []).push(n); });
   const fd = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   order.forEach(t => {
     if (!groups[t]) return;
     const hd = document.createElement('div'); hd.className = 'rc-group-title';
-    hd.innerHTML = `<span>${t === 'Batch' ? 'Other' : t + 's'}</span><em>${groups[t].length}</em>`;
+    hd.innerHTML = `<span>${t === 'Batch' ? 'Other' : (t === 'Foam' ? 'Cold foams &amp; custard' : t + 's')}</span><em>${groups[t].length}</em>`;
     grid.appendChild(hd);
     const row = document.createElement('div'); row.className = 'rc-cards rc-cards-wide';
     groups[t].forEach(n => {
@@ -4693,6 +4704,7 @@ function renderPrepSection(rail, head, grid) {
         <div class="rc2-priceline"><b>${per != null ? 'Rs. ' + per.toFixed(2) + ' / ' + (ing ? ing.baseUnit : 'ml') : 'cost ?'}</b><span class="rc2-margin">${ing ? fmtAmt(Math.max(ing.baseQty, 0), ing.baseUnit) : '0'} in stock</span></div>
         <div class="rc2-meta">${last ? 'Last made ' + fd(last.date) + ' - ' + last.actualYield + ' ' + last.unit : 'Not made yet'}${alc > 0 ? ' &middot; ' + (alc * 100).toFixed(0) + ' ml alcohol per 100 ml' : ''}</div>
         <div class="rc-lines">${lines.map(l => `<div class="rc-line"><span>${l.ingredient}</span><b>${l.amount} ${ingredients[l.ingredient] ? ingredients[l.ingredient].baseUnit : ''}</b></div>`).join('')}</div>
+        ${prepNotesHtml(n)}
         ${batchLinesHtml(n)}
         </div>`;
       row.appendChild(card);
@@ -5134,6 +5146,39 @@ function seedGiftItems1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedGiftItems1(); } catch (e) { console.error(e); }
+
+// Cold foam / custard recipes Kalana saved (16 Dec 2026) for iced latte + iced matcha costing. No costs entered yet for cream/mascarpone.
+function seedColdFoamRecipes1() {
+  var FLAG = 'fineapple_seed_foam1';
+  if (localStorage.getItem(FLAG)) return;
+  var need = { 'All-Purpose Cream': ['ml', 'Dairy & Milk'], 'Heavy Cream': ['ml', 'Dairy & Milk'], 'Mascarpone': ['g', 'Dairy & Milk'],
+    'Vanilla Syrup': ['ml', 'Syrups & Batches'], 'Vanilla Bean Paste': ['g', 'Spices & Dry Goods'], 'Cornflour': ['g', 'Spices & Dry Goods'], 'Salt': ['g', 'Spices & Dry Goods'] };
+  Object.keys(need).forEach(function (n) {
+    if (!ingredients[n]) ingredients[n] = { baseQty: 0, baseUnit: need[n][0], minLevel: null, costPerBase: null, category: need[n][1] };
+  });
+  var defs = [
+    { name: 'Custard Base (egg-free)', yld: 290, lines: [['Milk', 250], ['Sugar', 35], ['Cornflour', 15], ['Vanilla Syrup', 10], ['Salt', 1]],
+      notes: 'EGG-FREE CUSTARD BASE. Mix cornflour and sugar. Whisk with cold milk until smooth. Heat while stirring until thickened and fully cooked. Add vanilla and salt. Cool fast and refrigerate 0-4 C. Used for the Creme Brulee foam (40 g per serve). Shelf life: start with a short chiller life and test before trusting 7 days; sugar, vanilla and cornflour do not preserve it.' },
+    { name: 'Cold Foam Base (neutral)', yld: 170, lines: [['All-Purpose Cream', 100], ['Milk', 50], ['Sugar Syrup 1:1', 15], ['Vanilla Syrup', 5]],
+      notes: 'NEUTRAL COLD FOAM. Combine everything cold. Blend or froth until thick, smooth and pourable (soft silky foam, not whipped cream). Keep 0-4 C, froth briefly before serving. Flavour single portions: Tiramisu = add mascarpone + vanilla; Creme Brulee = add cooked custard; Vanilla = more vanilla syrup; Salted caramel = caramel syrup + tiny pinch of salt. Make small daily batches until shelf life is tested.' },
+    { name: 'Creme Brulee Cold Foam', yld: 90, lines: [['All-Purpose Cream', 50], ['Custard Base (egg-free)', 40]],
+      notes: 'ONE SERVE of foam for Iced Latte or Iced Matcha. 50 ml all-purpose cream + 40 g prepared custard. Blend until smooth and use as the topping. Make fresh for each serving. Drink idea: Iced Latte or Iced Matcha (Migros matcha sachet in 250 ml milk) with Monin Creme Brulee syrup 20-30 ml, topped with this foam.' },
+    { name: 'Tiramisu Cold Foam (batch)', yld: 620, lines: [['Heavy Cream', 480], ['Milk', 60], ['Mascarpone', 80], ['Sugar', 30], ['Vanilla Bean Paste', 15]],
+      notes: 'BATCHED TIRAMISU COLD FOAM (converted: 2 cups heavy cream = 480 ml, 1/4 cup milk = 60 ml, 1/3 cup mascarpone = about 80 g, 1/4 cup powdered sugar = about 30 g, 1 tbsp vanilla bean paste = 15 g). Mix everything in a bowl with a mixer on medium-high 4-5 minutes. The source says it keeps 5-6 days in the fridge; confirm for the cafe before relying on it. TIRAMISU LATTE: 1/2 tbsp (about 7 ml) vanilla syrup (or Monin Tiramisu 10 ml), double shot espresso, ice, 3-5 oz (90-150 ml) milk, tiramisu cold foam as wanted, dust with cocoa powder.' }
+  ];
+  defs.forEach(function (d) {
+    if (batchRecipes[d.name]) return;
+    batchRecipes[d.name] = d.lines.map(function (l) { return { ingredient: l[0], amount: l[1] }; });
+    expectedYields[d.name] = d.yld;
+    if (!ingredients[d.name]) ingredients[d.name] = { baseQty: 0, baseUnit: d.name === 'Custard Base (egg-free)' ? 'g' : 'ml', minLevel: null, costPerBase: null, category: 'Syrups & Batches' };
+    recipeMeta[d.name] = recipeMeta[d.name] || {};
+    recipeMeta[d.name].notes = d.notes;
+  });
+  saveIngredients(); saveBatchRecipes(); saveExpectedYields(); saveRecipeMeta();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedColdFoamRecipes1(); } catch (e) { console.error(e); }
+
 
 // Backfill: remember the printed shop price on those items for good (it stays even when the average cost changes with later purchases)
 (function () {
