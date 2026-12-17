@@ -6017,6 +6017,31 @@ function seedBills1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedBills1(); } catch (e) { console.error(e); }
+
+
+// Homemade iced teas made 16 Dec 2026: 800 ml water + 4 tea bags per flavour, 750 ml in stock per flavour.
+function seedIcedTeas1() {
+  var FLAG = 'fineapple_seed_tea1';
+  if (localStorage.getItem(FLAG)) return;
+  if (!ingredients['Tea Bags']) ingredients['Tea Bags'] = { baseQty: 0, baseUnit: 'pcs', minLevel: null, costPerBase: null, category: 'Coffee & Tea', note: 'Price per tea bag not entered yet' };
+  var names = ['Lemon Iced Tea (homemade)', 'Strawberry Iced Tea (homemade)', 'Peach Iced Tea (homemade)'];
+  names.forEach(function (n, i) {
+    if (!batchRecipes[n]) batchRecipes[n] = [{ ingredient: 'Water', amount: 800 }, { ingredient: 'Tea Bags', amount: 4 }];
+    expectedYields[n] = 750;
+    if (!batchLog.some(function (b) { return b.output === n; })) {
+      logSeedRun('seed-icedtea-' + i, n, 750);
+      var r = batchLog[batchLog.length - 1];
+      if (r && r.id === 'seed-icedtea-' + i) r.date = new Date('2026-12-16T12:00:00+05:30').toISOString();
+    }
+    if (ingredients[n]) ingredients[n].note = 'Made 16 Dec 2026: 800 ml water + 4 tea bags, 750 ml in stock. Flavouring (lemon / strawberry / peach) not entered yet.';
+  });
+  recipeMeta = recipeMeta || {};
+  names.forEach(function (n) { recipeMeta[n] = Object.assign({}, recipeMeta[n], { notes: 'Brew 4 tea bags in 800 ml water, add the flavour, cool and bottle. Yield 750 ml per flavour (16 Dec 2026).' }); });
+  saveIngredients(); saveBatchLog(); saveBatchRecipes(); saveExpectedYields();
+  try { saveRecipeMeta(); } catch (e) {}
+  localStorage.setItem(FLAG, '1');
+}
+try { seedIcedTeas1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
