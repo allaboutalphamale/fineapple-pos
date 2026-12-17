@@ -6057,6 +6057,19 @@ function seedCoconutPowder1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedCoconutPowder1(); } catch (e) { console.error(e); }
+
+
+// Matcha drinks: 4 g matcha + 200 ml milk (fresh, coconut or oat). Classic Iced Matcha costed on fresh milk (17 Dec 2026).
+function seedMatchaRecipe1() {
+  var FLAG = 'fineapple_seed_matcha1';
+  if (localStorage.getItem(FLAG)) return;
+  if (!ingredients['Matcha Powder']) ingredients['Matcha Powder'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: null, category: 'Coffee & Tea', note: 'Used 4 g per matcha drink. Price per gram not set yet: needs the grams in the Rs 3,950 Seafair pack (17 Dec).' };
+  if (!recipes['Classic Iced Matcha'] || !recipes['Classic Iced Matcha'].length) recipes['Classic Iced Matcha'] = [{ ingredient: 'Matcha Powder', amount: 4 }, { ingredient: 'Milk', amount: 200 }];
+  if (!otherCosts['Classic Iced Matcha']) otherCosts['Classic Iced Matcha'] = 50;   // ice, same as the iced latte (assumed)
+  saveIngredients(); saveRecipes(); saveOtherCosts();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedMatchaRecipe1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
