@@ -1195,6 +1195,17 @@ body {
 .disc-sum{margin:8px 0 0;font-weight:700;color:#C4523A;font-size:13px}
 .disc-remove{margin-top:6px;background:none;border:0;color:#7a6a60;text-decoration:underline;cursor:pointer;font-size:12px}
 .disc-hist .dh-row{grid-template-columns:1.1fr .6fr .7fr 1.2fr 2fr}
+
+/* Personal (private) */
+.pv-bar{display:grid;grid-template-columns:150px 1fr 110px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.pv-bar div{background:#f3e6da;border-radius:6px;height:10px}
+.pv-bar i{display:block;height:10px;background:#F26A4B;border-radius:6px}
+.pv-bar b{text-align:right}
+.pv-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.pv-list .pv-row{display:grid;grid-template-columns:92px 1fr 120px 28px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #f0e4d9;font-size:13px}
+.pv-row small{color:#9a8a7f}
+.pv-in{color:#4A7C59;text-align:right}.pv-out{color:#C4523A;text-align:right}
+.pv-lock{min-height:60vh}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1215,6 +1226,7 @@ body {
       <button class="nav-btn" data-screen="purchases">Purchases</button>
       <button class="nav-btn" data-screen="alcohol">Alcohol</button>
       <button class="nav-btn" data-screen="day">Cash Drawer</button>
+      <button class="nav-btn" data-screen="personal">Personal &#128274;</button>
     </nav>
     <div class="topbar-right">
       <button id="fullscreenBtn" class="fullscreen-btn" title="Toggle fullscreen">Fullscreen</button>
@@ -1533,6 +1545,7 @@ body {
   <div id="rcOverlay" class="rc-overlay" style="display:none;"><div class="rc-modal" id="rcModal"></div></div>
 
   <!-- ===== ALCOHOL LEDGER ===== -->
+  <main class="screen day-layout" id="screen-personal" style="display:none;padding:16px;"><div id="personalBody"></div></main>
   <main class="screen day-layout" id="screen-day" style="display:none;padding:16px;">
     <div id="dayScreenBody"></div>
   </main>
@@ -2227,7 +2240,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2244,6 +2257,8 @@ function showScreen(name) {
   if (name === 'alcohol') renderAlcoholScreen();
   if (name === 'recipes') renderRecipesScreen();
   if (name === 'day') renderDayScreen();
+  if (name !== 'personal' && typeof personalLock === 'function') personalLock();
+  if (name === 'personal') renderPersonalScreen();
 }
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => showScreen(btn.dataset.screen));
@@ -3272,7 +3287,7 @@ function renderExpensesScreen() {
   if (expenses.length === 0) {
     histEl.innerHTML = '<p class="empty-msg">No expenses logged yet.</p>';
   } else {
-    [...expenses].reverse().forEach(e => {
+    [...expenses].sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(e => {
       const row = document.createElement('div');
       row.className = 'expense-row';
       const dateStr = new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -5700,6 +5715,230 @@ function resetDiscountUi() {
     if (e) { var f = function () { refreshPaymentTotal(); renderCashTender(); updateCheckoutState(); }; e.addEventListener('input', f); e.addEventListener('change', f); }
   });
 })();
+
+
+
+// ================= PERSONAL (password protected, encrypted in this browser only) =================
+// Nothing personal is ever written into this file or the public GitHub page. The ledger lives in the
+// browser's storage, encrypted with AES-GCM using a key made from the password (PBKDF2). No password = no data.
+var PV_KEY = 'fineapple_personal_vault';
+var pv = null;            // { key, salt, data:{entries:[]} } while unlocked
+var pvFilter = '2', pvSearch = '', pvMsg = '', pvIdle = null;
+
+function pvB64(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
+function pvUnB64(t) { var s = atob(t), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+function pvHas() { return !!localStorage.getItem(PV_KEY); }
+function pvDeriveKey(pw, salt) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (km) {
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 250000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  });
+}
+function pvSave() {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, pv.key, new TextEncoder().encode(JSON.stringify(pv.data))).then(function (ct) {
+    localStorage.setItem(PV_KEY, JSON.stringify({ v: 1, salt: pvB64(pv.salt), iv: pvB64(iv), data: pvB64(ct) }));
+  });
+}
+function pvCreate(pw) {
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  return pvDeriveKey(pw, salt).then(function (key) { pv = { key: key, salt: salt, data: { entries: [] } }; return pvSave(); });
+}
+function pvUnlock(pw) {
+  var rec = JSON.parse(localStorage.getItem(PV_KEY)), salt = pvUnB64(rec.salt);
+  return pvDeriveKey(pw, salt).then(function (key) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: pvUnB64(rec.iv) }, key, pvUnB64(rec.data)).then(function (pt) {
+      pv = { key: key, salt: salt, data: JSON.parse(new TextDecoder().decode(pt)) };
+      if (!pv.data.entries) pv.data.entries = [];
+    });
+  });
+}
+function personalLock() { pv = null; if (pvIdle) { clearTimeout(pvIdle); pvIdle = null; } }
+function pvTouch() {
+  if (pvIdle) clearTimeout(pvIdle);
+  pvIdle = setTimeout(function () { personalLock(); var s = document.getElementById('screen-personal'); if (s && s.style.display !== 'none') renderPersonalScreen(); }, 5 * 60 * 1000);
+}
+function pvEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function pvMoney(n, cur) { var v = Math.round((n || 0) * 100) / 100; return (cur === 'USD' ? '$' : 'Rs. ') + v.toLocaleString(undefined, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+
+function pvParseCsv(text) {
+  var rows = [], row = [], f = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  var head = (rows.shift() || []).map(function (x) { return x.trim().toLowerCase(); });
+  return rows.filter(function (r) { return r.length > 1; }).map(function (r) { var o = {}; head.forEach(function (k, i) { o[k] = r[i] != null ? r[i] : ''; }); return o; });
+}
+
+var PV_CAT_MAP = { 'Equipment': 'Equipment & Setup', 'Advertising': 'Printing & Marketing', 'Plants': 'Plants & Decor' };
+['Equipment & Setup', 'Supplies', 'Staff', 'Food supplies', 'Bar stock', 'Plants & Decor'].forEach(function (c) { if (expenseCategories.indexOf(c) < 0) expenseCategories.splice(expenseCategories.length - 1, 0, c); });
+
+// Sorts every row: Fineapple -> cafe expenses in the POS (visible to staff), Personal -> encrypted vault.
+function pvImportRows(list) {
+  var res = { pAdd: 0, pUpd: 0, cAdd: 0, cUpd: 0, skip: 0 };
+  var byId = {}; pv.data.entries.forEach(function (e) { byId[e.id] = e; });
+  list.forEach(function (r) {
+    var amount = Number(r.amount), id = String(r.id).trim();
+    if (!id || isNaN(amount) || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) { res.skip++; return; }
+    if (String(r.side).trim().toLowerCase() === 'fineapple') {
+      if (r.type !== 'expense' || (r.currency || 'LKR') !== 'LKR') { res.skip++; return; }
+      var eid = 'ledger-' + id;
+      var rec = { id: eid, date: dateInputToIso(r.date), category: PV_CAT_MAP[r.category] || r.category || 'Other', note: String(r.description + (r.notes ? ' - ' + r.notes : '')).replace(/</g, '&lt;'), amount: amount, src: 'ledger', chapter: Number(r.chapter) || 2 };
+      var ex = expenses.filter(function (x) { return x.id === eid; })[0];
+      if (!ex) { expenses.push(rec); res.cAdd++; }
+      else if (ex.amount !== rec.amount || ex.category !== rec.category || ex.note !== rec.note || ex.date !== rec.date) { Object.assign(ex, rec); res.cUpd++; }
+      else res.skip++;
+    } else {
+      var e = { id: id, date: r.date, side: 'Personal', type: r.type === 'income' ? 'income' : 'expense', currency: r.currency === 'USD' ? 'USD' : 'LKR', amount: amount, description: r.description, category: r.category, notes: r.notes || '', chapter: Number(r.chapter) || 2 };
+      var old = byId[id];
+      if (!old) { pv.data.entries.push(e); byId[id] = e; res.pAdd++; }
+      else if (JSON.stringify(old) !== JSON.stringify(e)) { Object.assign(old, e); res.pUpd++; }
+      else res.skip++;
+    }
+  });
+  saveExpenses();
+  return pvSave().then(function () { return res; });
+}
+
+function pvTotals() {
+  var f = pvFilter, t = { lkr: 0, usd: 0, inc: 0, exp: 0, cats: {} };
+  pv.data.entries.forEach(function (e) {
+    if (f !== 'all' && String(e.chapter) !== f) return;
+    var sign = e.type === 'income' ? 1 : -1;
+    if (e.currency === 'USD') t.usd += sign * e.amount; else {
+      t.lkr += sign * e.amount;
+      if (e.type === 'income') t.inc += e.amount; else { t.exp += e.amount; t.cats[e.category || 'Other'] = (t.cats[e.category || 'Other'] || 0) + e.amount; }
+    }
+  });
+  var caf = 0, cafN = 0;
+  expenses.forEach(function (x) { if (x.src === 'ledger' && (f === 'all' || String(x.chapter) === f)) { caf += x.amount; cafN++; } });
+  t.caf = caf; t.cafN = cafN;
+  return t;
+}
+
+function renderPersonalScreen() {
+  var el = document.getElementById('personalBody'); if (!el) return;
+  if (!(window.crypto && crypto.subtle)) { el.innerHTML = '<div class="dash-panel"><h3>Personal</h3><p class="day-sub">This needs a secure page (https). Open the app from your GitHub address.</p></div>'; return; }
+  if (!pv) {
+    var first = !pvHas();
+    el.innerHTML = '<div class="pv-lock"><div class="ds-card" style="margin:40px auto;">' +
+      '<div class="ds-hello">&#128274; Personal</div>' +
+      '<p class="day-sub" style="margin:6px 0 12px;">' + (first ? 'Create a password for your private money records. Staff using the POS will not see them without it.' : 'Enter your password to open your private records.') + '</p>' +
+      (pvMsg ? '<div class="day-msg">' + pvMsg + '</div>' : '') +
+      '<input type="password" id="pvPw" class="day-input" placeholder="' + (first ? 'New password (6+ characters)' : 'Password') + '" autocomplete="off">' +
+      (first ? '<input type="password" id="pvPw2" class="day-input" placeholder="Type it again" style="margin-top:8px;" autocomplete="off">' : '') +
+      '<button class="ds-btn" id="pvGo">' + (first ? 'Create password' : 'Unlock') + '</button>' +
+      (first ? '<div class="ds-foot">If you forget it nobody can recover the data, not even me</div>' : '<button class="day-ghost ds-back" id="pvForgot">Forgot password</button>') + '</div></div>';
+    var go = function () {
+      var pw = document.getElementById('pvPw').value;
+      if (first) {
+        if (pw.length < 6) { pvMsg = 'Use at least 6 characters.'; return renderPersonalScreen(); }
+        if (pw !== document.getElementById('pvPw2').value) { pvMsg = 'The two passwords are different.'; return renderPersonalScreen(); }
+        pvCreate(pw).then(function () { pvMsg = ''; pvTouch(); renderPersonalScreen(); });
+      } else {
+        pvUnlock(pw).then(function () { pvMsg = ''; pvTouch(); renderPersonalScreen(); }, function () { pvMsg = 'Wrong password.'; renderPersonalScreen(); });
+      }
+    };
+    document.getElementById('pvGo').onclick = go;
+    document.getElementById('pvPw').onkeydown = function (ev) { if (ev.key === 'Enter') { if (first) document.getElementById('pvPw2').focus(); else go(); } };
+    if (!first) document.getElementById('pvForgot').onclick = function () {
+      if (!confirm('There is no way to recover a forgotten password. You can erase your personal data and start again (café data and the POS are not touched). Erase personal data?')) return;
+      if (prompt('Type ERASE to confirm') !== 'ERASE') return;
+      localStorage.removeItem(PV_KEY); pvMsg = ''; renderPersonalScreen();
+    };
+    document.getElementById('pvPw').focus();
+    return;
+  }
+  pvTouch();
+  var t = pvTotals();
+  var chips = [['2', 'Chapter 2 (from 1 Nov)'], ['1', 'Chapter 1'], ['all', 'All']].map(function (c) { return '<button class="rc-chip' + (pvFilter === c[0] ? ' active' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+  var cats = Object.keys(t.cats).sort(function (a, b) { return t.cats[b] - t.cats[a]; }).slice(0, 10);
+  var maxC = cats.length ? t.cats[cats[0]] : 1;
+  var list = pv.data.entries.filter(function (e) {
+    if (pvFilter !== 'all' && String(e.chapter) !== pvFilter) return false;
+    if (!pvSearch) return true;
+    return (e.description + ' ' + e.category + ' ' + e.notes).toLowerCase().indexOf(pvSearch.toLowerCase()) >= 0;
+  }).sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : Number(b.id) - Number(a.id)); });
+  var cats_all = {}; pv.data.entries.forEach(function (e) { if (e.category) cats_all[e.category] = 1; });
+  el.innerHTML =
+    '<div class="dash-panel"><div class="day-now-top"><div><h3>&#128274; Personal (private)</h3><div class="day-sub">Encrypted in this browser. Locks when you leave this tab or after 5 minutes.</div></div>' +
+    '<div class="day-now-btns"><button class="day-ghost" id="pvImport">Import CSV</button><button class="day-ghost" id="pvExport">Download CSV</button><button class="day-ghost" id="pvChange">Change password</button><button class="day-primary" id="pvLock">Lock</button></div></div>' +
+    '<input type="file" id="pvFile" accept=".csv,text/csv" style="display:none;">' +
+    (pvMsg ? '<div class="day-msg" style="margin-top:10px;">' + pvMsg + '</div>' : '') +
+    '<div style="margin:12px 0 4px;">' + chips + '</div>' +
+    '<div class="day-tiles">' +
+    '<div class="day-tile hl"><span>Personal money (LKR)</span><b>' + pvMoney(t.lkr) + '</b></div>' +
+    '<div class="day-tile"><span>Personal USD</span><b>' + pvMoney(t.usd, 'USD') + '</b></div>' +
+    '<div class="day-tile"><span>Spent on Fineapple (' + t.cafN + ' bills)</span><b>' + pvMoney(t.caf) + '</b></div>' +
+    '<div class="day-tile hl"><span>Money you really have (personal &minus; Fineapple)</span><b>' + pvMoney(t.lkr - t.caf) + '</b></div>' +
+    '<div class="day-tile"><span>Personal spent</span><b>' + pvMoney(t.exp) + '</b></div>' +
+    '<div class="day-tile"><span>Personal income</span><b>' + pvMoney(t.inc) + '</b></div></div></div>' +
+    '<div class="dash-panel"><h3>Where the personal money went</h3>' + (cats.length ? cats.map(function (c) { return '<div class="pv-bar"><span>' + pvEsc(c) + '</span><div><i style="width:' + Math.max(2, Math.round(t.cats[c] / maxC * 100)) + '%"></i></div><b>' + pvMoney(t.cats[c]) + '</b></div>'; }).join('') : '<p class="empty-msg">Nothing yet.</p>') + '</div>' +
+    '<div class="dash-panel"><h3>Add a personal entry</h3><div class="pv-form">' +
+    '<input type="date" id="pvDate" class="day-input" value="' + todayStr() + '">' +
+    '<select id="pvType" class="day-input"><option value="expense">Spent</option><option value="income">Received</option></select>' +
+    '<select id="pvCur" class="day-input"><option>LKR</option><option>USD</option></select>' +
+    '<input type="number" id="pvAmt" class="day-input" placeholder="Amount">' +
+    '<input type="text" id="pvDesc" class="day-input" placeholder="What for">' +
+    '<input type="text" id="pvCat" class="day-input" list="pvCatList" placeholder="Category">' +
+    '<datalist id="pvCatList">' + Object.keys(cats_all).map(function (c) { return '<option value="' + pvEsc(c) + '">'; }).join('') + '</datalist>' +
+    '<button class="day-primary" id="pvAdd">Add</button></div>' +
+    '<p class="day-sub" style="margin-top:6px;">Café bills do not go here. Give them to Claude or add them in the POS (Purchases / Expenses).</p></div>' +
+    '<div class="dash-panel"><div class="day-hist-head"><h3>Entries (' + list.length + ')</h3><input type="text" id="pvSearch" class="day-input" style="max-width:240px;" placeholder="Search" value="' + pvEsc(pvSearch) + '"></div>' +
+    (list.length ? '<div class="pv-list">' + list.slice(0, 200).map(function (e) { return '<div class="pv-row"><span class="pv-d">' + e.date + '</span><span class="pv-t">' + pvEsc(e.description) + '<br><small>' + pvEsc(e.category) + (e.notes ? ' &middot; ' + pvEsc(e.notes) : '') + '</small></span><b class="' + (e.type === 'income' ? 'pv-in' : 'pv-out') + '">' + (e.type === 'income' ? '+' : '-') + pvMoney(e.amount, e.currency) + '</b><button class="e-delete" data-id="' + pvEsc(e.id) + '">&#10005;</button></div>'; }).join('') + (list.length > 200 ? '<p class="day-sub">Showing the newest 200. Use search to find older ones.</p>' : '') + '</div>' : '<p class="empty-msg">No entries yet. Press Import CSV and choose your ledger-entries.csv file.</p>') + '</div>';
+
+  el.querySelectorAll('.rc-chip').forEach(function (b) { b.onclick = function () { pvFilter = b.dataset.f; pvMsg = ''; renderPersonalScreen(); }; });
+  document.getElementById('pvLock').onclick = function () { personalLock(); renderPersonalScreen(); };
+  document.getElementById('pvImport').onclick = function () { document.getElementById('pvFile').click(); };
+  document.getElementById('pvFile').onchange = function (ev) {
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var rows = pvParseCsv(String(rd.result));
+        if (!rows.length || rows[0].side == null) throw new Error('bad');
+        pvImportRows(rows).then(function (r) {
+          pvMsg = 'Imported. Personal: ' + r.pAdd + ' added, ' + r.pUpd + ' updated. Café expenses (now in the POS Expenses tab): ' + r.cAdd + ' added, ' + r.cUpd + ' updated. Already there / skipped: ' + r.skip + '.';
+          try { downloadBackup('after-import'); } catch (e) {}
+          renderPersonalScreen();
+        });
+      } catch (err) { pvMsg = 'That file is not a ledger CSV.'; renderPersonalScreen(); }
+    };
+    rd.readAsText(f); ev.target.value = '';
+  };
+  document.getElementById('pvExport').onclick = function () {
+    var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var csv = 'id,date,side,type,currency,amount,description,category,notes,chapter\n' + pv.data.entries.map(function (e) { return [e.id, e.date, 'Personal', e.type, e.currency, e.amount, q(e.description), q(e.category), q(e.notes), e.chapter].join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'personal-ledger-' + todayStr() + '.csv'; a.click();
+  };
+  document.getElementById('pvChange').onclick = function () {
+    var p1 = prompt('New password (6+ characters):'); if (p1 == null) return;
+    if (p1.length < 6) { alert('Use at least 6 characters.'); return; }
+    if (prompt('Type the new password again:') !== p1) { alert('They did not match. Nothing changed.'); return; }
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    pvDeriveKey(p1, salt).then(function (key) { pv.key = key; pv.salt = salt; return pvSave(); }).then(function () { pvMsg = 'Password changed.'; renderPersonalScreen(); });
+  };
+  document.getElementById('pvSearch').oninput = function (ev) { pvSearch = ev.target.value; var pos = ev.target.selectionStart; renderPersonalScreen(); var s = document.getElementById('pvSearch'); s.focus(); s.setSelectionRange(pos, pos); };
+  document.getElementById('pvAdd').onclick = function () {
+    var amt = Number(document.getElementById('pvAmt').value), d = document.getElementById('pvDate').value, desc = document.getElementById('pvDesc').value.trim();
+    if (!(amt > 0) || !d || !desc) { alert('Date, amount and what it was for are needed.'); return; }
+    var maxId = pv.data.entries.reduce(function (m, e) { return Math.max(m, Number(e.id) || 0); }, 1000);
+    pv.data.entries.push({ id: String(maxId + 1), date: d, side: 'Personal', type: document.getElementById('pvType').value, currency: document.getElementById('pvCur').value, amount: amt, description: desc, category: document.getElementById('pvCat').value.trim() || 'Other', notes: '', chapter: 2 });
+    pvSave().then(function () { pvMsg = 'Added.'; renderPersonalScreen(); });
+  };
+  el.querySelectorAll('.pv-list .e-delete').forEach(function (b) {
+    b.onclick = function () {
+      if (!confirm('Delete this entry?')) return;
+      pv.data.entries = pv.data.entries.filter(function (e) { return String(e.id) !== b.dataset.id; });
+      pvSave().then(function () { pvMsg = ''; renderPersonalScreen(); });
+    };
+  });
+}
 </script>
 </body>
 </html>
