@@ -1129,6 +1129,42 @@ body {
 .pr-notes{margin:8px 0;font-size:12.5px;color:#0F3D3E}
 .pr-notes summary{cursor:pointer;font-weight:700;color:#F26A4B}
 .pr-notes p{margin:6px 0 0;line-height:1.5;background:#FDF4ED;border-radius:8px;padding:8px 10px}
+
+/* Cash drawer */
+.day-chip{border:0;border-radius:99px;padding:6px 14px;font-weight:700;font-size:12.5px;cursor:pointer}
+.day-chip.open{background:#4A7C59;color:#fff}
+.day-chip.closed{background:#F26A4B;color:#fff;animation:dayPulse 2s infinite}
+@keyframes dayPulse{50%{box-shadow:0 0 0 5px rgba(242,106,75,.3)}}
+.day-layout{max-width:1100px;margin:0 auto;overflow:auto}
+.day-modal{width:min(480px,100%)!important}
+.day-sub{color:#7a6a60;font-size:13px;margin:0 0 10px}
+.day-msg{background:#FDE3D9;color:#b4472b;border-radius:8px;padding:8px 10px;font-size:13px}
+.day-hint{color:#4A7C59;font-size:12.5px;margin:6px 0}
+.day-lbl{display:block;font-size:11.5px;font-weight:700;color:#F26A4B;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 5px}
+.day-input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #e7d6c8;border-radius:10px;font-size:16px}
+.day-btns{display:flex;gap:10px;margin-top:18px}
+.day-primary{flex:1;background:#F26A4B;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:800;font-size:15px;cursor:pointer}
+.day-ghost{background:#FDF4ED;color:#0F3D3E;border:1px solid #e7d6c8;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+.day-calc{background:#FDF4ED;border-radius:12px;padding:10px 14px;margin:8px 0}
+.day-calc>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;align-items:center}
+.day-row-in input{width:110px;padding:6px 8px;border:1px solid #e7d6c8;border-radius:8px;text-align:right}
+.day-expected{border-top:2px solid #0F3D3E;margin-top:4px;font-weight:800;color:#0F3D3E;font-size:16px!important}
+.day-other{color:#7a6a60;font-size:12.5px!important}
+.day-diff{min-height:22px;font-weight:800;margin-top:8px;font-size:15px}
+.day-diff.ok,.dh-row .ok{color:#2f6b43}.day-diff.over,.dh-row .over{color:#8a6a00}.day-diff.short,.dh-row .short{color:#C4523A}
+.day-now h3,.day-hist-head h3{margin:0 0 4px;color:#0F3D3E}
+.day-now-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.day-now-btns{display:flex;gap:8px}.day-now-btns .day-primary{flex:none}
+.day-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:14px}
+.day-tile{background:#fff;border:1px solid #f0e4d9;border-radius:12px;padding:10px 12px}
+.day-tile span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#7a6a60}
+.day-tile b{font-size:19px;color:#0F3D3E}.day-tile.hl{background:#0F3D3E}.day-tile.hl span,.day-tile.hl b{color:#fff}
+.day-hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dh-row{display:grid;grid-template-columns:1.4fr 1.2fr repeat(7,1fr);gap:6px;padding:9px 6px;border-top:1px solid #f5ece4;font-size:13px;align-items:center}
+.dh-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#7a6a60;font-weight:700;border-top:0;background:#FDF4ED;border-radius:8px}
+.dh-note{grid-column:1/-1;color:#7a6a60;font-size:12px}
+.dh-row .ok,.dh-row .over,.dh-row .short{font-weight:800}
+@media(max-width:900px){.day-tiles{grid-template-columns:repeat(2,1fr)}.dh-row{grid-template-columns:repeat(3,1fr)}.dh-head{display:none}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1148,12 +1184,14 @@ body {
       <button class="nav-btn" data-screen="production">Production</button>
       <button class="nav-btn" data-screen="purchases">Purchases</button>
       <button class="nav-btn" data-screen="alcohol">Alcohol</button>
+      <button class="nav-btn" data-screen="day">Cash Drawer</button>
     </nav>
     <div class="topbar-right">
       <button id="fullscreenBtn" class="fullscreen-btn" title="Toggle fullscreen">Fullscreen</button>
       <button id="exportBtn" class="fullscreen-btn" title="Save a backup file of all your data">Backup</button>
       <button id="importBtn" class="fullscreen-btn" title="Load a backup file">Restore</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none;">
+      <button id="dayChip" class="day-chip closed" type="button"></button>
       <span id="clock"></span>
     </div>
   </header>
@@ -1422,6 +1460,10 @@ body {
   <div id="rcOverlay" class="rc-overlay" style="display:none;"><div class="rc-modal" id="rcModal"></div></div>
 
   <!-- ===== ALCOHOL LEDGER ===== -->
+  <main class="screen day-layout" id="screen-day" style="display:none;padding:16px;">
+    <div id="dayScreenBody"></div>
+  </main>
+
   <main class="screen" id="screen-alcohol" style="display:none;padding:16px;">
     <div id="alcoholSummary"></div>
     <div id="alcoholList"></div>
@@ -2112,7 +2154,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2128,6 +2170,7 @@ function showScreen(name) {
   if (name === 'purchases') renderPurchasesScreen();
   if (name === 'alcohol') renderAlcoholScreen();
   if (name === 'recipes') renderRecipesScreen();
+  if (name === 'day') renderDayScreen();
 }
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => showScreen(btn.dataset.screen));
@@ -5212,8 +5255,202 @@ try { seedIcedLatte1(); } catch (e) { console.error(e); }
 })();
 
 
+// ================= CASH DRAWER: OPEN / CLOSE THE DAY =================
+var shifts = (function () { try { return JSON.parse(localStorage.getItem('fineapple_shifts')) || []; } catch (e) { return []; } })();
+function saveShifts() { localStorage.setItem('fineapple_shifts', JSON.stringify(shifts)); }
+function currentShift() { for (var i = shifts.length - 1; i >= 0; i--) { if (!shifts[i].closedAt) return shifts[i]; } return null; }
+function rsD(n) { return 'Rs. ' + Math.round(n || 0).toLocaleString(); }
+function dayTime(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+function dayDate(iso) { return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+function sameLocalDay(a, b) { return new Date(a).toDateString() === new Date(b).toDateString(); }
 
+function shiftTotals(sh) {
+  var start = new Date(sh.openedAt).getTime();
+  var end = sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now();
+  var t = { cash: 0, card: 0, comp: 0, compValue: 0, orders: 0, expenses: 0 };
+  getSavedOrders().forEach(function (o) {
+    var ts = new Date(o.dateTime).getTime();
+    if (ts < start || ts > end) return;
+    t.orders++;
+    if (o.paymentMethod === 'Cash') t.cash += o.total;
+    else if (o.paymentMethod === 'Card') t.card += o.total;
+    else { t.comp++; t.compValue += o.total; }
+  });
+  expenses.forEach(function (e) {
+    var ts = new Date(e.date).getTime();
+    if (ts >= start && ts <= end) t.expenses += e.amount;
+  });
+  return t;
+}
 
+function dayModal(html) {
+  var old = document.getElementById('dayOverlay'); if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.className = 'rc-overlay'; ov.id = 'dayOverlay';
+  ov.innerHTML = '<div class="rc-modal day-modal">' + html + '</div>';
+  document.body.appendChild(ov);
+  return ov;
+}
+function closeDayModal() { var o = document.getElementById('dayOverlay'); if (o) o.remove(); }
+
+function openDayDialog(msg) {
+  var last = null;
+  for (var i = shifts.length - 1; i >= 0; i--) { if (shifts[i].closedAt) { last = shifts[i]; break; } }
+  var suggest = last && last.leftInDrawer != null ? last.leftInDrawer : '';
+  var ov = dayModal(
+    '<div class="rc-modal-head"><h3>Open the day</h3></div>' +
+    (msg ? '<p class="day-msg">' + msg + '</p>' : '') +
+    '<p class="day-sub">' + dayDate(new Date().toISOString()) + ' &middot; ' + dayTime(new Date().toISOString()) + '</p>' +
+    '<label class="day-lbl">Money in the cashier now (opening float)</label>' +
+    '<input type="number" id="dayFloat" class="day-input" placeholder="e.g. 10000" value="' + suggest + '">' +
+    (suggest !== '' ? '<p class="day-hint">Yesterday you left ' + rsD(suggest) + ' in the drawer. Change it if today is different.</p>' : '') +
+    '<div class="day-btns"><button class="day-primary" id="dayOpenBtn">Open the day</button><button class="day-ghost" id="dayLater">Not now</button></div>');
+  ov.querySelector('#dayFloat').focus();
+  ov.querySelector('#dayLater').onclick = closeDayModal;
+  ov.querySelector('#dayOpenBtn').onclick = function () {
+    var v = ov.querySelector('#dayFloat').value;
+    if (v === '' || isNaN(Number(v)) || Number(v) < 0) { alert('Please type how much money is in the cashier (0 if empty).'); return; }
+    shifts.push({ id: Date.now().toString(), openedAt: new Date().toISOString(), openingFloat: Number(v), closedAt: null });
+    saveShifts(); closeDayModal(); refreshDayChip();
+    if (document.getElementById('screen-day').style.display !== 'none') renderDayScreen();
+  };
+}
+
+function closeDayDialog() {
+  var sh = currentShift(); if (!sh) return;
+  var t = shiftTotals(sh);
+  var ov = dayModal(
+    '<div class="rc-modal-head"><h3>Close the day</h3><button class="rc-x" id="dayCancel">Back</button></div>' +
+    '<p class="day-sub">Opened ' + dayDate(sh.openedAt) + ' at ' + dayTime(sh.openedAt) + ' &middot; ' + t.orders + ' orders</p>' +
+    '<div class="day-calc">' +
+      '<div><span>Opening float</span><b>' + rsD(sh.openingFloat) + '</b></div>' +
+      '<div><span>+ Cash sales</span><b>' + rsD(t.cash) + '</b></div>' +
+      '<div class="day-row-in"><span>&minus; Cash paid out of the drawer today (expenses)</span><input type="number" id="dayPaidOut" value="' + (t.expenses || 0) + '"></div>' +
+      '<div class="day-expected"><span>Should be in the drawer</span><b id="dayExpected"></b></div>' +
+      '<div class="day-other"><span>Card sales (not cash)</span><b>' + rsD(t.card) + '</b></div>' +
+      (t.comp ? '<div class="day-other"><span>Complimentary (' + t.comp + ')</span><b>' + rsD(t.compValue) + '</b></div>' : '') +
+    '</div>' +
+    '<label class="day-lbl">Cash you counted now</label>' +
+    '<input type="number" id="dayCounted" class="day-input" placeholder="Count the cashier and type it">' +
+    '<div class="day-diff" id="dayDiff"></div>' +
+    '<label class="day-lbl">Cash you take out (to bank / owner), optional</label>' +
+    '<input type="number" id="dayTakeOut" class="day-input" placeholder="0">' +
+    '<label class="day-lbl">Note (optional)</label>' +
+    '<input type="text" id="dayNote" class="day-input" placeholder="e.g. paid fisherman Rs 2,000">' +
+    '<div class="day-btns"><button class="day-primary" id="dayCloseBtn">Close the day</button></div>');
+  function calc() {
+    var out = Number(ov.querySelector('#dayPaidOut').value) || 0;
+    var exp = sh.openingFloat + t.cash - out;
+    ov.querySelector('#dayExpected').textContent = rsD(exp);
+    var cv = ov.querySelector('#dayCounted').value;
+    var d = ov.querySelector('#dayDiff');
+    if (cv === '') { d.className = 'day-diff'; d.textContent = ''; return exp; }
+    var diff = Number(cv) - exp;
+    d.className = 'day-diff ' + (Math.abs(diff) < 1 ? 'ok' : (diff > 0 ? 'over' : 'short'));
+    d.textContent = Math.abs(diff) < 1 ? 'Perfect, the cash matches.' : (diff > 0 ? 'Over by ' + rsD(diff) : 'Short by ' + rsD(-diff));
+    return exp;
+  }
+  ov.querySelector('#dayPaidOut').oninput = calc;
+  ov.querySelector('#dayCounted').oninput = calc;
+  calc();
+  ov.querySelector('#dayCancel').onclick = closeDayModal;
+  ov.querySelector('#dayCloseBtn').onclick = function () {
+    var cv = ov.querySelector('#dayCounted').value;
+    if (cv === '' || isNaN(Number(cv))) { alert('Please count the cash in the cashier and type it.'); return; }
+    var paid = Number(ov.querySelector('#dayPaidOut').value) || 0;
+    var exp = sh.openingFloat + t.cash - paid;
+    var take = Number(ov.querySelector('#dayTakeOut').value) || 0;
+    sh.closedAt = new Date().toISOString();
+    sh.cashSales = t.cash; sh.cardSales = t.card; sh.compCount = t.comp; sh.compValue = t.compValue; sh.orderCount = t.orders;
+    sh.paidOut = paid; sh.expectedCash = exp; sh.countedCash = Number(cv); sh.difference = Number(cv) - exp;
+    sh.takenOut = take; sh.leftInDrawer = Number(cv) - take;
+    sh.note = ov.querySelector('#dayNote').value.trim();
+    saveShifts(); closeDayModal(); refreshDayChip();
+    if (document.getElementById('screen-day').style.display !== 'none') renderDayScreen();
+  };
+}
+
+function refreshDayChip() {
+  var chip = document.getElementById('dayChip'); if (!chip) return;
+  var sh = currentShift();
+  if (sh) {
+    chip.className = 'day-chip open';
+    chip.textContent = 'Day open since ' + dayTime(sh.openedAt) + ' \u00b7 Float ' + rsD(sh.openingFloat);
+    chip.title = 'Click to close the day';
+  } else {
+    chip.className = 'day-chip closed';
+    chip.textContent = 'Day not opened \u2014 click to open';
+    chip.title = 'Click to open the day and enter the cashier float';
+  }
+}
+
+function renderDayScreen() {
+  var el = document.getElementById('dayScreenBody'); if (!el) return;
+  var sh = currentShift();
+  var html = '';
+  if (sh) {
+    var t = shiftTotals(sh);
+    var expNow = sh.openingFloat + t.cash - t.expenses;
+    html += '<div class="dash-panel day-now"><div class="day-now-top"><div><h3>Day is open</h3><div class="day-sub">Since ' + dayDate(sh.openedAt) + ' at ' + dayTime(sh.openedAt) + '</div></div>' +
+      '<div class="day-now-btns"><button class="day-ghost" id="dayEditFloat">Change float</button><button class="day-primary" id="dayCloseNow">Close the day</button></div></div>' +
+      '<div class="day-tiles">' +
+      '<div class="day-tile"><span>Opening float</span><b>' + rsD(sh.openingFloat) + '</b></div>' +
+      '<div class="day-tile"><span>Cash sales</span><b>' + rsD(t.cash) + '</b></div>' +
+      '<div class="day-tile"><span>Card sales</span><b>' + rsD(t.card) + '</b></div>' +
+      '<div class="day-tile"><span>Expenses today</span><b>' + rsD(t.expenses) + '</b></div>' +
+      '<div class="day-tile hl"><span>Cash that should be in the drawer</span><b>' + rsD(expNow) + '</b></div>' +
+      '<div class="day-tile"><span>Orders</span><b>' + t.orders + '</b></div></div></div>';
+  } else {
+    html += '<div class="dash-panel day-now"><h3>Day is not open</h3><p class="day-sub">Open the day and enter the money in the cashier. It records the time too.</p><button class="day-primary" id="dayOpenNow">Open the day</button></div>';
+  }
+  var closed = shifts.filter(function (x) { return x.closedAt; }).slice().reverse();
+  html += '<div class="dash-panel"><div class="day-hist-head"><h3>History</h3>' + (closed.length ? '<button class="day-ghost" id="dayCsv">Download CSV</button>' : '') + '</div>';
+  if (!closed.length) html += '<p class="empty-msg">No closed days yet.</p>';
+  else {
+    html += '<div class="day-hist"><div class="dh-row dh-head"><span>Date</span><span>Open &rarr; Close</span><span>Float</span><span>Cash sales</span><span>Card</span><span>Paid out</span><span>Expected</span><span>Counted</span><span>Difference</span></div>';
+    closed.forEach(function (x) {
+      var d = x.difference || 0;
+      html += '<div class="dh-row"><span>' + dayDate(x.openedAt) + '</span><span>' + dayTime(x.openedAt) + ' &rarr; ' + dayTime(x.closedAt) + '</span><span>' + rsD(x.openingFloat) + '</span><span>' + rsD(x.cashSales) + '</span><span>' + rsD(x.cardSales) + '</span><span>' + rsD(x.paidOut) + '</span><span>' + rsD(x.expectedCash) + '</span><span>' + rsD(x.countedCash) + '</span><span class="' + (Math.abs(d) < 1 ? 'ok' : (d > 0 ? 'over' : 'short')) + '">' + (Math.abs(d) < 1 ? 'OK' : (d > 0 ? '+' : '-') + rsD(Math.abs(d))) + '</span>' +
+        (x.note || x.takenOut ? '<div class="dh-note">' + (x.takenOut ? 'Taken out ' + rsD(x.takenOut) + ', left in drawer ' + rsD(x.leftInDrawer) + '. ' : '') + (x.note ? String(x.note).replace(/</g, '&lt;') : '') + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  el.innerHTML = html;
+  var b;
+  if ((b = document.getElementById('dayCloseNow'))) b.onclick = closeDayDialog;
+  if ((b = document.getElementById('dayOpenNow'))) b.onclick = function () { openDayDialog(); };
+  if ((b = document.getElementById('dayEditFloat'))) b.onclick = function () {
+    var v = prompt('Opening float (money that was in the cashier at the start):', sh.openingFloat);
+    if (v === null || v === '' || isNaN(Number(v)) || Number(v) < 0) return;
+    sh.openingFloat = Number(v); saveShifts(); refreshDayChip(); renderDayScreen();
+  };
+  if ((b = document.getElementById('dayCsv'))) b.onclick = function () {
+    var csv = 'Date,Opened,Closed,Opening float,Cash sales,Card sales,Paid out,Expected cash,Counted cash,Difference,Taken out,Left in drawer,Note\n';
+    closed.slice().reverse().forEach(function (x) {
+      csv += [dayDate(x.openedAt), dayTime(x.openedAt), dayTime(x.closedAt), x.openingFloat, x.cashSales, x.cardSales, x.paidOut, x.expectedCash, x.countedCash, x.difference, x.takenOut || 0, x.leftInDrawer, '"' + String(x.note || '').replace(/"/g, '""') + '"'].join(',') + '\n';
+    });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'fineapple-cash-days.csv'; a.click();
+  };
+}
+
+(function () {
+  var chip = document.getElementById('dayChip');
+  if (chip) chip.onclick = function () { if (currentShift()) closeDayDialog(); else openDayDialog(); };
+  refreshDayChip();
+  try { setInterval(function () { refreshDayChip(); }, 60000); } catch (e) {}
+  // On opening the app: prompt to open the day (or to close an old one left open from an earlier date)
+  setTimeout(function () {
+    var sh = currentShift();
+    if (sh && !sameLocalDay(sh.openedAt, new Date())) {
+      closeDayDialog();
+      var m = document.querySelector('#dayOverlay .day-sub');
+      if (m) m.insertAdjacentHTML('beforebegin', '<p class="day-msg">The day opened on ' + dayDate(sh.openedAt) + ' was never closed. Count the cashier and close it first, then open today.</p>');
+    } else if (!sh) {
+      openDayDialog();
+    }
+  }, 500);
+})();
 </script>
 </body>
 </html>
