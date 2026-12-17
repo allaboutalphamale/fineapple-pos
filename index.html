@@ -1206,6 +1206,7 @@ body {
 .pv-row small{color:#9a8a7f}
 .pv-in{color:#4A7C59;text-align:right}.pv-out{color:#C4523A;text-align:right}
 .pv-lock{min-height:60vh}
+.pv-empty{border:2px dashed #F26A4B;text-align:center}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -5876,7 +5877,11 @@ function renderPersonalScreen() {
     return (e.description + ' ' + e.category + ' ' + e.notes).toLowerCase().indexOf(pvSearch.toLowerCase()) >= 0;
   }).sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : Number(b.id) - Number(a.id)); });
   var cats_all = {}; pv.data.entries.forEach(function (e) { if (e.category) cats_all[e.category] = 1; });
-  el.innerHTML =
+  var emptyCard = pv.data.entries.length ? '' :
+    '<div class="dash-panel pv-empty"><h3>Nothing here yet - load your money file</h3>' +
+    '<p class="day-sub" style="margin:6px 0 12px;">1. Press the big button below.<br>2. Choose the file <b>ledger-entries.csv</b> (the one Claude sent you in the chat).<br>3. Done: your personal money and the cafe bills appear straight away.</p>' +
+    '<button class="ds-btn" id="pvImportBig" style="max-width:360px;">Import ledger-entries.csv</button></div>';
+  el.innerHTML = emptyCard +
     '<div class="dash-panel"><div class="day-now-top"><div><h3>&#128274; Personal (private)</h3><div class="day-sub">' + (pv.key ? 'Encrypted in this browser. Locks when you leave this tab or after 5 minutes.' : 'No password set. Anyone who opens this browser can see this tab. You can set a password any time.') + '</div></div>' +
     '<div class="day-now-btns"><button class="day-ghost" id="pvImport">Import CSV</button><button class="day-ghost" id="pvExport">Download CSV</button>' + (pv.key ? '<button class="day-ghost" id="pvChange">Change password</button><button class="day-ghost" id="pvRemovePw">Remove password</button><button class="day-primary" id="pvLock">Lock</button>' : '<button class="day-primary" id="pvSetPw">Set a password</button>') + '</div></div>' +
     '<input type="file" id="pvFile" accept=".csv,text/csv" style="display:none;">' +
@@ -5906,6 +5911,7 @@ function renderPersonalScreen() {
   el.querySelectorAll('.rc-chip').forEach(function (b) { b.onclick = function () { pvFilter = b.dataset.f; pvMsg = ''; renderPersonalScreen(); }; });
   var lk = document.getElementById('pvLock'); if (lk) lk.onclick = function () { personalLock(); renderPersonalScreen(); };
   document.getElementById('pvImport').onclick = function () { document.getElementById('pvFile').click(); };
+  var big = document.getElementById('pvImportBig'); if (big) big.onclick = function () { document.getElementById('pvFile').click(); };
   document.getElementById('pvFile').onchange = function (ev) {
     var f = ev.target.files && ev.target.files[0]; if (!f) return;
     var rd = new FileReader();
