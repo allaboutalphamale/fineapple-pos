@@ -6042,6 +6042,21 @@ function seedIcedTeas1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedIcedTeas1(); } catch (e) { console.error(e); }
+
+
+// Renuka coconut milk powder: 30 g powder + 200 ml water makes coconut milk for the coconut drinks (17 Dec 2026).
+function seedCoconutPowder1() {
+  var FLAG = 'fineapple_seed_cpowder1';
+  if (localStorage.getItem(FLAG)) return;
+  if (!ingredients['Renuka Coconut Milk Powder']) ingredients['Renuka Coconut Milk Powder'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: null, category: 'Dairy & Milk', note: 'Pack size and price not entered yet. 30 g powder + 200 ml water = coconut milk.' };
+  var n = 'Coconut Milk (from powder)';
+  if (!batchRecipes[n]) batchRecipes[n] = [{ ingredient: 'Renuka Coconut Milk Powder', amount: 30 }, { ingredient: 'Water', amount: 200 }];
+  if (expectedYields[n] == null) expectedYields[n] = 230;
+  recipeMeta[n] = Object.assign({}, recipeMeta[n], { notes: 'Mix 30 g Renuka coconut milk powder into 200 ml water until smooth. Used for the coconut drinks (for example Classic Iced Matcha with coconut milk). Expected yield about 230 ml (estimate, confirm after the first batch).' });
+  saveIngredients(); saveBatchRecipes(); saveExpectedYields(); saveRecipeMeta();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedCoconutPowder1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
