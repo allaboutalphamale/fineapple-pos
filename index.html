@@ -1182,6 +1182,11 @@ body {
 .day-chip{white-space:nowrap}
 
 .fp-table.fp-tall { writing-mode: vertical-rl; transform: rotate(180deg); }
+
+.comp-box{margin:10px 0 4px;text-align:left}
+.comp-lbl{display:block;font-size:12px;font-weight:700;color:var(--teal);margin:8px 0 3px}
+.comp-box select,.comp-box textarea,.comp-box input{width:100%;box-sizing:border-box;border:1px solid #e3d3c6;border-radius:8px;padding:8px;font:inherit;font-size:14px;background:#fff}
+#payment button{padding-left:8px;padding-right:8px;font-size:13px;white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1282,6 +1287,25 @@ body {
           <div class="summary-row"><span>Received</span><span id="tenderReceived">Rs. 0</span></div>
           <div class="summary-row total-row"><span id="balanceLabel">Balance</span><span id="tenderBalance">Rs. 0</span></div>
         </div>
+      </div>
+      <div class="comp-box" id="compBox" style="display:none;">
+        <label class="comp-lbl">Reason (required)</label>
+        <select id="compReason">
+          <option value="">Choose a reason...</option>
+          <option>Owner / family</option>
+          <option>Staff meal</option>
+          <option>Guest of the owner / friend</option>
+          <option>Customer complaint (made it right)</option>
+          <option>Wrong order / mistake</option>
+          <option>Tasting / testing a new recipe</option>
+          <option>Promotion / marketing</option>
+          <option>Birthday / celebration</option>
+          <option>Other</option>
+        </select>
+        <label class="comp-lbl">Description / situation (required)</label>
+        <textarea id="compDesc" rows="2" placeholder="What happened? e.g. Latte was too sweet, guest at table 2 got a free brownie"></textarea>
+        <label class="comp-lbl">Who is it for / approved by (optional)</label>
+        <input type="text" id="compWho" placeholder="Name">
       </div>
       <div class="receipt-actions">
         <button class="btn-checkout" id="checkoutBtn" disabled>Complete Order</button>
@@ -2277,6 +2301,7 @@ function renderPayment() {
 }
 
 function renderCashTender() {
+  var cb = document.getElementById('compBox'); if (cb) cb.style.display = paymentMethod === 'Complimentary' ? '' : 'none';
   const wrap = document.getElementById('cashTender');
   if (paymentMethod !== 'Cash') { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
@@ -2324,6 +2349,9 @@ function updateCheckoutState() {
   if (paymentMethod === 'Cash') {
     const received = Object.entries(notesReceived).reduce((sum, [note, count]) => sum + Number(note) * count, 0);
     document.getElementById('checkoutBtn').disabled = received < subtotal;
+  } else if (paymentMethod === 'Complimentary') {
+    var okReason = document.getElementById('compReason').value !== '' && document.getElementById('compDesc').value.trim() !== '';
+    document.getElementById('checkoutBtn').disabled = !okReason;
   } else {
     document.getElementById('checkoutBtn').disabled = false;
   }
@@ -2439,6 +2467,10 @@ document.getElementById('checkoutBtn').addEventListener('click', () => {
     revenue: paymentMethod === 'Complimentary' ? 0 : subtotal,
     cash: cashDetails
   };
+  if (paymentMethod === 'Complimentary') {
+    order.comp = { reason: document.getElementById('compReason').value, description: document.getElementById('compDesc').value.trim(), who: document.getElementById('compWho').value.trim() };
+    document.getElementById('compReason').value = ''; document.getElementById('compDesc').value = ''; document.getElementById('compWho').value = '';
+  }
   saveOrderRecord(order);
   deductStockForOrder(order);
 
@@ -2512,7 +2544,8 @@ function showReceipt(order) {
   }
 
   const compNote = order.paymentMethod === 'Complimentary'
-    ? '<div class="r-line" style="color:#C4523A;font-weight:700;">COMPLIMENTARY — no charge</div>'
+    ? '<div class="r-line" style="color:#C4523A;font-weight:700;">COMPLIMENTARY — no charge</div>' +
+      (order.comp ? '<div style="font-size:12px;color:#555;margin:2px 0 6px;"><b>Reason:</b> ' + order.comp.reason + '<br><b>Situation:</b> ' + order.comp.description.replace(/</g, '&lt;') + (order.comp.who ? '<br><b>For / approved by:</b> ' + order.comp.who.replace(/</g, '&lt;') : '') + '</div>' : '')
     : '';
 
   el.innerHTML = `
@@ -2763,7 +2796,7 @@ function renderDashboard() {
       const time = new Date(o.dateTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       const compTag = o.paymentMethod === 'Complimentary' ? ' <span class="comp-tag">COMP</span>' : '';
       row.innerHTML = `
-        <span><span class="h-order">#${o.orderNumber}</span> — ${o.orderType}${compTag}<br><span class="h-time">${time} · ${o.paymentMethod}</span></span>
+        <span><span class="h-order">#${o.orderNumber}</span> — ${o.orderType}${compTag}<br><span class="h-time">${time} · ${o.paymentMethod}${o.comp ? ' · ' + o.comp.reason : ''}</span></span>
         <span class="h-total">Rs. ${o.total}</span>
       `;
       row.addEventListener('click', () => showReceipt(o));
@@ -5560,6 +5593,13 @@ function seedDessertBill1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedDessertBill1(); } catch (e) { console.error(e); }
+
+
+// Complimentary: reason + description are required before the order can be completed
+['compReason', 'compDesc', 'compWho'].forEach(function (id) {
+  var el = document.getElementById(id);
+  if (el) { el.addEventListener('input', updateCheckoutState); el.addEventListener('change', updateCheckoutState); }
+});
 </script>
 </body>
 </html>
