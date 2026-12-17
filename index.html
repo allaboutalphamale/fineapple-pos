@@ -4148,7 +4148,7 @@ function logPurchase(entry) {
 // Records a bill line. Ingredient lines also add to Stock and update cost; non-food lines are just recorded.
 function recordPurchase(entry) {
   if (entry.kind === 'ingredient') {
-    const res = applyIngredientPurchase(entry.item, entry.qty, entry.unit, entry.total);
+    const res = applyIngredientPurchase(entry.stock || entry.item, entry.qty, entry.unit, entry.total);
     if (res.error) return res;
     saveIngredients();
   }
@@ -4405,7 +4405,7 @@ function renderPurchasesScreen() {
     box.className = 'purchase-bill';
     const linesHtml = g.lines.map(p => `
       <div class="purchase-line">
-        <span>${p.item}${p.kind === 'asset' ? ' <span class="purchase-tag">non-food</span>' : ''}<br><span class="purchase-meta">${p.qty} ${p.kind === 'asset' ? 'pcs' : p.unit}${p.note ? ' · ' + p.note : ''}</span></span>
+        <span>${p.item}${p.kind === 'asset' ? ' <span class="purchase-tag">non-food</span>' : ''}<br><span class="purchase-meta">${p.qty} ${p.kind === 'asset' ? 'pcs' : p.unit}${p.stock && p.stock !== p.item ? ' · goes into stock as ' + p.stock : ''}${p.note ? ' · ' + p.note : ''}</span></span>
         <span>${fmtRs(p.total)}${p.kind === 'asset' ? ` <button class="e-delete" data-id="${p.id}">✕</button>` : ''}</span>
       </div>`).join('');
     box.innerHTML = `
@@ -6076,6 +6076,74 @@ function seedMatchaRecipe1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedMatchaRecipe1(); } catch (e) { console.error(e); }
+
+
+
+// Brand names and full details on stock and purchase lines (17 Dec 2026), plus the real matcha pack (80 g, Rs 3,950).
+function fixBrandNames1() {
+  var FLAG = 'fineapple_fix_brand1';
+  if (localStorage.getItem(FLAG)) return;
+  var MN = 'Matcha Green Tea Powder (80 g pack)', OLDM = 'Matcha Green Tea (pack, size not noted)';
+  purchases.forEach(function (p) {
+    if (p.item === OLDM) { p.item = MN; p.qty = 80; p.unit = 'g'; p.note = '80 g pack, Rs 3,950 = Rs 49.38 per gram (Seafair 17 Dec)'; }
+  });
+  delete ingredients[OLDM];
+  if (ingredients['Matcha Powder']) renameIngredientEverywhere('Matcha Powder', MN);
+  ingredients[MN] = Object.assign(ingredients[MN] || {}, { baseQty: Math.max(ingredients[MN] && ingredients[MN].baseQty || 0, 80), baseUnit: 'g', minLevel: null, costPerBase: 3950 / 80, category: 'Coffee & Tea', note: '80 g pack bought for Rs 3,950 at Seafair on 17 Dec 2026 (Rs 49.38 per gram). 4 g per matcha drink.' });
+  var ren = [
+    ['All-Purpose Cream', 'Red Cow Whipping & Cooking Cream (1 L)'],
+    ['Icing Sugar', 'C Kem Icing Sugar (loose, by weight)'],
+    ['Lotus Biscoff Spread (400 g)', 'Lotus Biscoff Smooth Spread (400 g)'],
+    ['Magic Vanilla Ice Cream (tub, size not noted)', 'Magic Vanilla Ice Cream (tub)'],
+    ['Cornflour', 'Corn Flour (loose, by weight)'],
+    ['Limes', 'Limes (Dehi, loose, by weight)'],
+    ['Brown Sugar', 'Brown Sugar (pack)'],
+    ['Anchor Peach Apricot Yoghurt (100 g)', 'Anchor Low Fat Peach Apricot Yoghurt (100 g)']
+  ];
+  ren.forEach(function (r) { if (ingredients[r[0]]) renameIngredientEverywhere(r[0], r[1]); });
+  var det = { 'Red Cow Whipping & Cooking Cream (1 L)': 'Red Cow W & Cooking Cream 1 L, Rs 1,950 (Seafair 16 Dec). Used as the all-purpose cream in the foams.',
+    'Happy Cow Cream Cheese (150 g)': 'Happy Cow Cream Cheese Naturae (Blue) 150 g, Rs 1,590 (Seafair 16 Dec).',
+    'Corn Flour (loose, by weight)': 'Sold loose by weight, Rs 550 per kg (Seafair 16 Dec, 250 g bought).',
+    'C Kem Icing Sugar (loose, by weight)': 'C Kem icing sugar, loose, Rs 500 per kg (Seafair 16 Dec, 500 g bought).',
+    'Lotus Biscoff Smooth Spread (400 g)': 'Lotus Biscoff Smooth 400 g jar, Rs 3,490 (Seafair 16 Dec).',
+    'Brown Sugar (pack)': 'Sugar Brown pack Rs 320 less Rs 25 discount (Seafair 16 Dec). Pack size not on the bill, assumed 1 kg.',
+    'Limes (Dehi, loose, by weight)': 'Ubayanandana Vegi Shop, Rs 1,200 per kg (16 Dec, 600 g bought).',
+    'Magic Vanilla Ice Cream (tub)': 'Magic Vanilla Ice Cream, Rs 630 per tub (Cargills 17 Dec). Tub size not on the bill.' };
+  Object.keys(det).forEach(function (k) { if (ingredients[k]) ingredients[k].note = det[k]; });
+  // the two fresh milks keep their brand on the purchase line but go into the one Milk stock
+  purchases.forEach(function (p) {
+    if (p.item === 'Milk' && p.kind === 'ingredient') {
+      if (p.total === 580) { p.stock = 'Milk'; p.item = 'Ambewela Fresh Milk (1 L)'; }
+      else if (p.total === 500) { p.stock = 'Milk'; p.item = 'WonRich Fresh Milk (1 L)'; }
+    }
+  });
+  var names = { 'Fly bait liquid 500 ml': 'Aanaa Moonaa Fly Bait Liquid (500 ml)', 'Sponge scrubber (L)': 'Sponge Scrubber SB (L)', 'Cup 200 ml': 'Cup 200 ml (1M)',
+    'Measuring cup XXL': 'Measuring Cup XXL (3-103)', 'Camel stand blender Y-60': 'Camel Stand Blender Y-60 (complete)', 'Dulux W/S paint Base A 1 L': 'Dulux W/S Base A (1 L)',
+    'Harris E-Sy 5 inch brush': 'Harris E-Sy 5" Brush', 'Mortein insect killer lemon 250 ml': 'Mortein F/K Lemon (250 ml)', 'Good Knight cordless liquidator': 'Good Knight Cordless Liquidator 30N',
+    'Pure Fast hand wash citrus 250 ml': 'Pure Fast Hand Wash Citrus (250 ml)', 'Panasonic alkaline AA batteries (2)': 'Panasonic Alkaline AA-2B (2 pack)', 'Smart Touch vinyl gloves (100)': 'Smart Touch Gloves P/W Vinyl (100 pcs)' };
+  purchases.forEach(function (p) { if (names[p.item]) p.item = names[p.item]; });
+  saveIngredients(); savePurchases(); saveRecipes(); saveBatchRecipes();
+  localStorage.setItem(FLAG, '1');
+}
+try { fixBrandNames1(); } catch (e) { console.error(e); }
+
+
+// Items bought without a brand on record: flag them in Stock so the brand can be added (rename keeps recipes and purchases in sync).
+function brandCheck1() {
+  var FLAG = 'fineapple_brandcheck1';
+  if (localStorage.getItem(FLAG)) return;
+  var need = ['Tea Bags', 'Coconut Oil', 'Strawberry Yogurt', 'Watalapan Cup', 'Peaches (tin)', 'Strawberry Jelly', 'Dried Plums', 'Biriyani Masala Mix',
+    'Kithul Syrup', 'Basmati Rice', 'Citric Acid', 'Nutmeg', 'Cardamom', 'Cloves', 'Bay Leaves', 'Sugar', 'Heavy Cream', 'Mascarpone', 'Vanilla Syrup', 'Vanilla Bean Paste', 'Salt', 'Double Espresso Shot'];
+  need.forEach(function (n) {
+    var x = ingredients[n]; if (!x) return;
+    var tag = 'Brand not recorded yet.';
+    if (!x.note) x.note = tag; else if (x.note.indexOf('Brand') < 0) x.note += ' ' + tag;
+  });
+  if (ingredients['Milk']) ingredients['Milk'].note = 'One shared stock for fresh milk. Bought so far: Ambewela Fresh Milk 1 L (Rs 580), WonRich Fresh Milk 1 L (Rs 500), plus a 200 ml pack (7 Dec, brand not recorded). Cost is the running average.';
+  saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { brandCheck1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
