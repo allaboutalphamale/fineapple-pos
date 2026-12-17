@@ -1187,6 +1187,14 @@ body {
 .comp-lbl{display:block;font-size:12px;font-weight:700;color:var(--teal);margin:8px 0 3px}
 .comp-box select,.comp-box textarea,.comp-box input{width:100%;box-sizing:border-box;border:1px solid #e3d3c6;border-radius:8px;padding:8px;font:inherit;font-size:14px;background:#fff}
 #payment button{padding-left:8px;padding-right:8px;font-size:13px;white-space:nowrap}
+
+.disc-toggle{width:100%;margin:10px 0 0;padding:9px;border:1px dashed #F26A4B;background:#fff;color:#F26A4B;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px}
+.disc-row{display:flex;gap:8px}
+.disc-row select{width:110px}
+.disc-row input{flex:1}
+.disc-sum{margin:8px 0 0;font-weight:700;color:#C4523A;font-size:13px}
+.disc-remove{margin-top:6px;background:none;border:0;color:#7a6a60;text-decoration:underline;cursor:pointer;font-size:12px}
+.disc-hist .dh-row{grid-template-columns:1.1fr .6fr .7fr 1.2fr 2fr}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1280,6 +1288,30 @@ body {
         <span id="paymentTotal">Rs. 0</span>
       </div>
       <div class="payment" id="payment"></div>
+      <button class="disc-toggle" id="discToggle" type="button">+ Add discount</button>
+      <div class="comp-box" id="discBox" style="display:none;">
+        <label class="comp-lbl">Discount</label>
+        <div class="disc-row">
+          <select id="discType"><option value="pct">% off</option><option value="rs">Rs. off</option></select>
+          <input type="number" id="discValue" min="0" placeholder="Amount">
+        </div>
+        <label class="comp-lbl">Reason (required)</label>
+        <select id="discReason">
+          <option value="">Choose a reason...</option>
+          <option>Regular customer / loyalty</option>
+          <option>Staff discount</option>
+          <option>Friend / family</option>
+          <option>Customer complaint</option>
+          <option>Promotion / happy hour</option>
+          <option>Large order</option>
+          <option>Price correction / rounding</option>
+          <option>Other</option>
+        </select>
+        <label class="comp-lbl">Description / situation (required)</label>
+        <textarea id="discDesc" rows="2" placeholder="Why is the discount given? e.g. Regular, comes every day"></textarea>
+        <div class="disc-sum" id="discSum"></div>
+        <button class="disc-remove" id="discRemove" type="button">Remove discount</button>
+      </div>
       <div class="cash-tender" id="cashTender" style="display:none;">
         <span class="cash-tender-label">Notes received:</span>
         <div class="notes-grid" id="notesGrid"></div>
@@ -2302,6 +2334,7 @@ function renderPayment() {
 
 function renderCashTender() {
   var cb = document.getElementById('compBox'); if (cb) cb.style.display = paymentMethod === 'Complimentary' ? '' : 'none';
+  if (typeof syncDiscountUi === 'function') syncDiscountUi();
   const wrap = document.getElementById('cashTender');
   if (paymentMethod !== 'Cash') { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
@@ -2327,7 +2360,7 @@ function renderCashTender() {
     grid.appendChild(btn);
   });
 
-  const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+  const subtotal = payableTotal();
   const received = Object.entries(notesReceived).reduce((sum, [note, count]) => sum + Number(note) * count, 0);
   const balance = received - subtotal;
 
@@ -2341,11 +2374,12 @@ function renderCashTender() {
 }
 
 function updateCheckoutState() {
-  const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+  const subtotal = payableTotal();
   if (cart.length === 0) {
     document.getElementById('checkoutBtn').disabled = true;
     return;
   }
+  if (discountActive() && !discountValid()) { document.getElementById('checkoutBtn').disabled = true; return; }
   if (paymentMethod === 'Cash') {
     const received = Object.entries(notesReceived).reduce((sum, [note, count]) => sum + Number(note) * count, 0);
     document.getElementById('checkoutBtn').disabled = received < subtotal;
@@ -2411,8 +2445,8 @@ function renderCart() {
 // ---------- Payment overlay ----------
 function openPaymentOverlay() {
   if (cart.length === 0) return;
-  const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
-  document.getElementById('paymentTotal').textContent = 'Rs. ' + subtotal;
+  resetDiscountUi();
+  refreshPaymentTotal();
   renderPayment();
   renderCashTender();
   updateCheckoutState();
@@ -2444,7 +2478,8 @@ document.addEventListener('fullscreenchange', () => {
 
 document.getElementById('checkoutBtn').addEventListener('click', () => {
   if (cart.length === 0) return;
-  const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+  const grossTotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+  const subtotal = payableTotal();
 
   let cashDetails = null;
   if (paymentMethod === 'Cash') {
@@ -2467,6 +2502,11 @@ document.getElementById('checkoutBtn').addEventListener('click', () => {
     revenue: paymentMethod === 'Complimentary' ? 0 : subtotal,
     cash: cashDetails
   };
+  if (discountActive() && paymentMethod !== 'Complimentary') {
+    order.subtotal = grossTotal;
+    order.discount = { type: document.getElementById('discType').value, value: Number(document.getElementById('discValue').value) || 0, amount: grossTotal - subtotal, reason: document.getElementById('discReason').value, description: document.getElementById('discDesc').value.trim() };
+    resetDiscountUi();
+  }
   if (paymentMethod === 'Complimentary') {
     order.comp = { reason: document.getElementById('compReason').value, description: document.getElementById('compDesc').value.trim(), who: document.getElementById('compWho').value.trim() };
     document.getElementById('compReason').value = ''; document.getElementById('compDesc').value = ''; document.getElementById('compWho').value = '';
@@ -2556,6 +2596,7 @@ function showReceipt(order) {
     <hr>
     ${itemsHtml}
     <hr>
+    ${order.discount ? `<div class="r-line"><span>Subtotal</span><span>Rs. ${order.subtotal}</span></div><div class="r-line" style="color:#C4523A;"><span>Discount${order.discount.type === 'pct' ? ' (' + order.discount.value + '%)' : ''}</span><span>- Rs. ${order.discount.amount}</span></div><div style="font-size:12px;color:#555;margin:2px 0 6px;"><b>Reason:</b> ${order.discount.reason}<br><b>Situation:</b> ${String(order.discount.description).replace(/</g, '&lt;')}</div>` : ''}
     <div class="r-line r-total"><span>Total</span><span>Rs. ${order.total}</span></div>
     <div class="r-line"><span>Payment</span><span>${order.paymentMethod}</span></div>
     ${compNote}
@@ -2796,7 +2837,7 @@ function renderDashboard() {
       const time = new Date(o.dateTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       const compTag = o.paymentMethod === 'Complimentary' ? ' <span class="comp-tag">COMP</span>' : '';
       row.innerHTML = `
-        <span><span class="h-order">#${o.orderNumber}</span> — ${o.orderType}${compTag}<br><span class="h-time">${time} · ${o.paymentMethod}${o.comp ? ' · ' + o.comp.reason : ''}</span></span>
+        <span><span class="h-order">#${o.orderNumber}</span> — ${o.orderType}${compTag}<br><span class="h-time">${time} · ${o.paymentMethod}${o.comp ? ' · ' + o.comp.reason : ''}${o.discount ? ' · Discount Rs ' + o.discount.amount + ' (' + o.discount.reason + ')' : ''}</span></span>
         <span class="h-total">Rs. ${o.total}</span>
       `;
       row.addEventListener('click', () => showReceipt(o));
@@ -4627,7 +4668,7 @@ function renderAlcoholScreen() {
   orders.forEach(o => (o.items || []).forEach(it => {
     soldMap[it.name] = soldMap[it.name] || { qty: 0, rev: 0 };
     soldMap[it.name].qty += it.qty;
-    if (o.paymentMethod !== 'Complimentary') soldMap[it.name].rev += it.price * it.qty;
+    if (o.paymentMethod !== 'Complimentary') soldMap[it.name].rev += it.price * it.qty * ((o.discount && o.subtotal) ? o.total / o.subtotal : 1);
   }));
   const names = Object.keys(soldMap).filter(n => recipes[n] && recipes[n].length);
   if (names.length) {
@@ -5480,6 +5521,19 @@ function renderDayScreen() {
   } else {
     html += '<div class="dash-panel day-now"><h3>Day is not open</h3><p class="day-sub">Open the day and enter the money in the cashier. It records the time too.</p><button class="day-primary" id="dayOpenNow">Open the day</button></div>';
   }
+  var given = getSavedOrders().filter(function (o) { return o.discount || o.comp; }).slice(-30).reverse();
+  html += '<div class="dash-panel"><div class="day-hist-head"><h3>Recent discounts &amp; complimentary</h3></div>';
+  if (!given.length) html += '<p class="empty-msg">None yet. Every discount and complimentary order will be listed here with its reason.</p>';
+  else {
+    html += '<div class="day-hist disc-hist"><div class="dh-row dh-head"><span>When</span><span>Order</span><span>Type</span><span>Amount / reason</span><span>Situation</span></div>';
+    given.forEach(function (o) {
+      var isC = !!o.comp, x = isC ? o.comp : o.discount;
+      var amt = isC ? 'Free (Rs. ' + o.total + ')' : '- Rs. ' + x.amount + (x.type === 'pct' ? ' (' + x.value + '%)' : '');
+      html += '<div class="dh-row"><span>' + dayDate(o.dateTime) + ' ' + dayTime(o.dateTime) + '</span><span>#' + o.orderNumber + '</span><span>' + (isC ? 'Complimentary' : 'Discount') + '</span><span>' + amt + '<br><small>' + String(x.reason).replace(/</g, '&lt;') + '</small></span><span>' + String(x.description || '').replace(/</g, '&lt;') + (x.who ? '<br><small>' + String(x.who).replace(/</g, '&lt;') + '</small>' : '') + '</span></div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
   var closed = shifts.filter(function (x) { return x.closedAt; }).slice().reverse();
   html += '<div class="dash-panel"><div class="day-hist-head"><h3>History</h3>' + (closed.length ? '<button class="day-ghost" id="dayCsv">Download CSV</button>' : '') + '</div>';
   if (!closed.length) html += '<p class="empty-msg">No closed days yet.</p>';
@@ -5600,6 +5654,52 @@ try { seedDessertBill1(); } catch (e) { console.error(e); }
   var el = document.getElementById(id);
   if (el) { el.addEventListener('input', updateCheckoutState); el.addEventListener('change', updateCheckoutState); }
 });
+
+
+// ================= DISCOUNTS (reason + description required) =================
+var discOn = false;
+function cartGross() { return cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0); }
+function discountActive() { return discOn && paymentMethod !== 'Complimentary'; }
+function discountAmount() {
+  if (!discountActive()) return 0;
+  var g = cartGross(), v = Number(document.getElementById('discValue').value) || 0;
+  if (v <= 0) return 0;
+  var a = document.getElementById('discType').value === 'pct' ? Math.round(g * Math.min(v, 100) / 100) : Math.min(v, g);
+  return Math.max(0, Math.round(a));
+}
+function discountValid() {
+  return discountAmount() > 0 && document.getElementById('discReason').value !== '' && document.getElementById('discDesc').value.trim() !== '';
+}
+function payableTotal() { return cartGross() - discountAmount(); }
+function refreshPaymentTotal() {
+  var g = cartGross(), d = discountAmount();
+  document.getElementById('paymentTotal').textContent = 'Rs. ' + (g - d);
+  var sum = document.getElementById('discSum');
+  if (sum) sum.textContent = d > 0 ? 'Bill Rs. ' + g + '  -  discount Rs. ' + d + '  =  Rs. ' + (g - d) : '';
+}
+function syncDiscountUi() {
+  var comp = paymentMethod === 'Complimentary';
+  var t = document.getElementById('discToggle'), b = document.getElementById('discBox');
+  if (!t || !b) return;
+  t.style.display = comp || discOn ? 'none' : '';
+  b.style.display = (!comp && discOn) ? '' : 'none';
+  refreshPaymentTotal();
+}
+function resetDiscountUi() {
+  discOn = false;
+  ['discValue', 'discDesc'].forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
+  var r = document.getElementById('discReason'); if (r) r.value = '';
+  var ty = document.getElementById('discType'); if (ty) ty.value = 'pct';
+  syncDiscountUi();
+}
+(function () {
+  var t = document.getElementById('discToggle'); if (t) t.onclick = function () { discOn = true; syncDiscountUi(); renderCashTender(); updateCheckoutState(); var v = document.getElementById('discValue'); if (v) v.focus(); };
+  var rm = document.getElementById('discRemove'); if (rm) rm.onclick = function () { resetDiscountUi(); renderCashTender(); updateCheckoutState(); };
+  ['discType', 'discValue', 'discReason', 'discDesc'].forEach(function (id) {
+    var e = document.getElementById(id);
+    if (e) { var f = function () { refreshPaymentTotal(); renderCashTender(); updateCheckoutState(); }; e.addEventListener('input', f); e.addEventListener('change', f); }
+  });
+})();
 </script>
 </body>
 </html>
