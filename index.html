@@ -6144,6 +6144,20 @@ function brandCheck1() {
   localStorage.setItem(FLAG, '1');
 }
 try { brandCheck1(); } catch (e) { console.error(e); }
+
+
+// Ice Tea recipes (17 Dec 2026): 250 ml homemade iced tea + 20 ml kithul syrup per glass.
+function seedIceTeaRecipes1() {
+  var FLAG = 'fineapple_seed_teaRecipe1';
+  if (localStorage.getItem(FLAG)) return;
+  [['Lemon Ice Tea', 'Lemon Iced Tea (homemade)'], ['Strawberry Ice Tea', 'Strawberry Iced Tea (homemade)'], ['Peach Ice Tea', 'Peach Iced Tea (homemade)']].forEach(function (t) {
+    recipes[t[0]] = [{ ingredient: t[1], amount: 250 }, { ingredient: 'Kithul Syrup', amount: 20 }];
+  });
+  if (ingredients['Kithul Syrup']) ingredients['Kithul Syrup'].note = (ingredients['Kithul Syrup'].note ? ingredients['Kithul Syrup'].note + ' ' : '') + 'Brand not recorded yet. Used 20 ml per Ice Tea.';
+  saveRecipes(); saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedIceTeaRecipes1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
