@@ -5538,6 +5538,28 @@ function seedMenuPrinting1() {
   localStorage.setItem('fineapple_seed_print1', '1');
 }
 try { seedMenuPrinting1(); } catch (e) { console.error(e); }
+
+
+// Smith Postre bill no. 402 (16 Dec 2026): desserts bought whole, sold by the slice.
+function seedDessertBill1() {
+  var FLAG = 'fineapple_seed_dessert1';
+  if (localStorage.getItem(FLAG)) return;
+  var lines = [
+    { name: 'Chocolate Brownie (slice)', qty: 15, total: 6500, what: 'Chocolate Brownie Tray Rs 6,500, cut into 15 slices' },
+    { name: 'Cheesecake (slice)', qty: 10, total: 7500, what: 'Cheese Cake Round Rs 7,500, cut into 10 slices' },
+    { name: 'Banana Bread (slice)', qty: 5, total: 850, what: 'Banana Bread Rs 850, cut into 5 slices' }
+  ];
+  lines.forEach(function (l) {
+    var r = recordPurchase({ date: '2026-12-16', supplier: 'Smith Postre', billNo: '402', kind: 'ingredient', item: l.name, qty: l.qty, unit: 'pcs', total: l.total, category: '', note: l.what });
+    var ing = ingredients[l.name];
+    if (ing) { ing.category = 'Bakery & Desserts'; ing.note = 'Smith Postre bill 402, 16 Dec 2026: ' + l.what + '. Cost per slice Rs ' + (l.total / l.qty).toFixed(2) + '.'; }
+  });
+  var set = { 'Chocolate Brownie with Ice Cream': 'Chocolate Brownie (slice)', 'Blueberry Cheesecake': 'Cheesecake (slice)', 'Banana Bread': 'Banana Bread (slice)' };
+  Object.keys(set).forEach(function (m) { if (!recipes[m] || !recipes[m].length) recipes[m] = [{ ingredient: set[m], amount: 1 }]; });
+  saveIngredients(); saveRecipes();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedDessertBill1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
