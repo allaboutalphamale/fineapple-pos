@@ -5507,6 +5507,40 @@ function renderDayScreen() {
     }
   }, 500);
 })();
+
+
+// ================= REAL CAFE MENU (from Menu-_kalana.pdf, 17 Dec 2026) =================
+function seedRealMenu1() {
+  if (localStorage.getItem('fineapple_seed_menu1')) return;
+  var real = {
+    "Coffee": [["Cappuccino",900],["Latte",900],["Flat White",900],["Espresso",500],["Americano",700],["Iced Latte",900],["Iced Americano",700]],
+    "Signature Ice Lattes": [["Kithul Ice Latte",1100],["Banana Ice Latte",1200],["Tiramisu Ice Latte",1500],["Cr\u00e8me Br\u00fbl\u00e9e Ice Latte",1500]],
+    "Matcha": [["Classic Iced Matcha",1200],["Matcha Banana",1300],["Matcha Blueberry",1500],["Matcha Cr\u00e8me Br\u00fbl\u00e9e",1800],["Matcha Tiramisu",1700]],
+    "Iced Tea": [["Lemon Ice Tea",700],["Strawberry Ice Tea",700],["Peach Ice Tea",700]],
+    "Food": [["Chocolate Brownie with Ice Cream",1500],["Blueberry Cheesecake",1400],["Banana Bread",800]],
+    "Add-ons": [["Oat Milk",400],["Vanilla Syrup",200]]
+  };
+  // old placeholder items from the first version of the app (only removed if still at their original price)
+  var placeholders = { "Espresso":350, "Cappuccino":550, "Iced Latte":600, "Iced Tea (Lemon)":400, "Iced Tea (Peach)":450, "Pineapple Mojito":900, "Passion Fruit Sour":950, "Pineapple Cooler":700, "Virgin Mojito":650, "Fresh Lime":400, "Mango Juice":500 };
+  var realNames = {};
+  Object.keys(real).forEach(function (c) { real[c].forEach(function (it) { realNames[it[0]] = true; }); });
+  var next = {};
+  Object.keys(real).forEach(function (c) { next[c] = real[c].map(function (it) { return { name: it[0], price: it[1] }; }); });
+  Object.keys(menu).forEach(function (c) {
+    (menu[c] || []).forEach(function (it) {
+      if (realNames[it.name]) return;                                   // replaced by the real menu
+      if (placeholders[it.name] === it.price) return;                  // untouched placeholder -> drop
+      (next[c] = next[c] || []).push(it);                              // anything else you added stays
+    });
+  });
+  Object.keys(next).forEach(function (c) { if (!next[c].length) delete next[c]; });
+  Object.keys(menu).forEach(function (k) { delete menu[k]; });
+  Object.keys(next).forEach(function (k) { menu[k] = next[k]; });
+  saveMenu();
+  localStorage.setItem('fineapple_seed_menu1', '1');
+}
+try { seedRealMenu1(); } catch (e) { console.error(e); }
+try { if (typeof renderCategories === 'function') { if (typeof currentCategory !== 'undefined' && !menu[currentCategory]) currentCategory = Object.keys(menu)[0]; renderCategories(); renderProducts(); } } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
