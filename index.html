@@ -1351,7 +1351,7 @@ body {
       <div class="dash-panel">
         <div class="dash-panel-header">
           <h3>Sales History</h3>
-          <button id="exportBtn" class="btn-small">Export CSV</button>
+          <button id="exportCsvBtn" class="btn-small">Export CSV</button>
         </div>
         <div id="salesHistory"><p class="empty-msg">No orders yet.</p></div>
       </div>
@@ -2774,7 +2774,7 @@ function renderDashboard() {
   renderMostMoving();
 }
 
-document.getElementById('exportBtn').addEventListener('click', () => {
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
   const orders = getSavedOrders();
   if (orders.length === 0) { alert('No orders to export yet.'); return; }
 
@@ -4381,7 +4381,8 @@ renderCashTender();
 
 
 // ================= BACKUP / RESTORE =================
-document.getElementById('exportBtn').addEventListener('click', () => {
+var LAST_BACKUP_KEY = 'fpmeta_last_backup';
+function downloadBackup(tag) {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -4390,9 +4391,22 @@ document.getElementById('exportBtn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ app: 'fineapple-pos', savedAt: new Date().toISOString(), data: data })], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'fineapple-backup-' + todayStr() + '.json';
+  a.download = 'fineapple-backup-' + todayStr() + (tag ? '-' + tag : '') + '-' + new Date().toTimeString().slice(0, 5).replace(':', '') + '.json';
   document.body.appendChild(a); a.click(); a.remove();
-});
+  if (tag !== 'before-restore') { try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()); } catch (e) {} }
+  refreshBackupBtn();
+}
+function refreshBackupBtn() {
+  var btn = document.getElementById('exportBtn'); if (!btn) return;
+  var t = null; try { t = localStorage.getItem(LAST_BACKUP_KEY); } catch (e) {}
+  var hrs = t ? (Date.now() - new Date(t).getTime()) / 3600000 : Infinity;
+  if (hrs > 24) { btn.textContent = 'Backup now!'; btn.style.background = '#F26A4B'; btn.style.color = '#fff'; btn.title = t ? 'Last backup was ' + Math.floor(hrs / 24) + ' day(s) ago - click to save one' : 'No backup yet - click to save one'; }
+  else { btn.textContent = 'Backup'; btn.style.background = ''; btn.style.color = ''; btn.title = 'Last backup: ' + new Date(t).toLocaleString('en-GB') + ' - click to save another'; }
+}
+document.getElementById('exportBtn').addEventListener('click', () => downloadBackup());
+refreshBackupBtn();
+setInterval(refreshBackupBtn, 600000);
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
@@ -4402,7 +4416,8 @@ document.getElementById('importFile').addEventListener('change', (e) => {
     try {
       const parsed = JSON.parse(reader.result);
       if (!parsed || parsed.app !== 'fineapple-pos' || !parsed.data) throw new Error('bad file');
-      if (!confirm('This will REPLACE everything in this browser with the backup. Continue?')) return;
+      if (!confirm('This will REPLACE everything in this browser with the backup. A safety copy of your current data will be downloaded first. Continue?')) return;
+      downloadBackup('before-restore');
       Object.keys(parsed.data).forEach(k => { if (k.indexOf('fineapple_') === 0) localStorage.setItem(k, parsed.data[k]); });
       alert('Backup restored. The app will reload now.');
       location.reload();
@@ -5405,8 +5420,9 @@ function closeDayDialog() {
     sh.takenOut = take; sh.leftInDrawer = Number(cv) - take;
     sh.note = ov.querySelector('#dayNote').value.trim();
     saveShifts(); closeDayModal(); refreshDayChip();
+    try { downloadBackup('day-close'); } catch (e) { console.error(e); }
     if (document.getElementById('screen-day').style.display !== 'none') renderDayScreen();
-    openDayDialog('Day closed at ' + dayTime(sh.closedAt) + '. Cash counted ' + rsD(sh.countedCash) + (Math.abs(sh.difference) < 1 ? ' (matches).' : ' (' + (sh.difference > 0 ? 'over ' : 'short ') + rsD(Math.abs(sh.difference)) + ').') + ' Start a new day when you open again.');
+    openDayDialog('Day closed at ' + dayTime(sh.closedAt) + '. Cash counted ' + rsD(sh.countedCash) + (Math.abs(sh.difference) < 1 ? ' (matches).' : ' (' + (sh.difference > 0 ? 'over ' : 'short ') + rsD(Math.abs(sh.difference)) + ').') + ' Backup file saved to your Downloads. Start a new day when you open again.');
   };
 }
 
