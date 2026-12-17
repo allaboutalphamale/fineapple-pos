@@ -1226,7 +1226,7 @@ body {
       <button class="nav-btn" data-screen="purchases">Purchases</button>
       <button class="nav-btn" data-screen="alcohol">Alcohol</button>
       <button class="nav-btn" data-screen="day">Cash Drawer</button>
-      <button class="nav-btn" data-screen="personal">Personal &#128274;</button>
+      <button class="nav-btn" data-screen="personal">Personal</button>
     </nav>
     <div class="topbar-right">
       <button id="fullscreenBtn" class="fullscreen-btn" title="Toggle fullscreen">Fullscreen</button>
@@ -5722,6 +5722,7 @@ function resetDiscountUi() {
 // Nothing personal is ever written into this file or the public GitHub page. The ledger lives in the
 // browser's storage, encrypted with AES-GCM using a key made from the password (PBKDF2). No password = no data.
 var PV_KEY = 'fineapple_personal_vault';
+var PV_OPEN_KEY = 'fineapple_personal_open';   // used while no password is set (plain, not encrypted)
 var pv = null;            // { key, salt, data:{entries:[]} } while unlocked
 var pvFilter = '2', pvSearch = '', pvMsg = '', pvIdle = null;
 
@@ -5734,6 +5735,7 @@ function pvDeriveKey(pw, salt) {
   });
 }
 function pvSave() {
+  if (!pv.key) { localStorage.setItem(PV_OPEN_KEY, JSON.stringify(pv.data)); return Promise.resolve(); }
   var iv = crypto.getRandomValues(new Uint8Array(12));
   return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, pv.key, new TextEncoder().encode(JSON.stringify(pv.data))).then(function (ct) {
     localStorage.setItem(PV_KEY, JSON.stringify({ v: 1, salt: pvB64(pv.salt), iv: pvB64(iv), data: pvB64(ct) }));
@@ -5754,6 +5756,7 @@ function pvUnlock(pw) {
 }
 function personalLock() { pv = null; if (pvIdle) { clearTimeout(pvIdle); pvIdle = null; } }
 function pvTouch() {
+  if (!pv || !pv.key) return;
   if (pvIdle) clearTimeout(pvIdle);
   pvIdle = setTimeout(function () { personalLock(); var s = document.getElementById('screen-personal'); if (s && s.style.display !== 'none') renderPersonalScreen(); }, 5 * 60 * 1000);
 }
@@ -5828,6 +5831,10 @@ function pvTotals() {
 function renderPersonalScreen() {
   var el = document.getElementById('personalBody'); if (!el) return;
   if (!(window.crypto && crypto.subtle)) { el.innerHTML = '<div class="dash-panel"><h3>Personal</h3><p class="day-sub">This needs a secure page (https). Open the app from your GitHub address.</p></div>'; return; }
+  if (!pv && !pvHas()) {
+    var od = safeJSONParse(localStorage.getItem(PV_OPEN_KEY), null);
+    pv = { key: null, salt: null, data: (od && od.entries) ? od : { entries: [] } };
+  }
   if (!pv) {
     var first = !pvHas();
     el.innerHTML = '<div class="pv-lock"><div class="ds-card" style="margin:40px auto;">' +
@@ -5870,8 +5877,8 @@ function renderPersonalScreen() {
   }).sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : Number(b.id) - Number(a.id)); });
   var cats_all = {}; pv.data.entries.forEach(function (e) { if (e.category) cats_all[e.category] = 1; });
   el.innerHTML =
-    '<div class="dash-panel"><div class="day-now-top"><div><h3>&#128274; Personal (private)</h3><div class="day-sub">Encrypted in this browser. Locks when you leave this tab or after 5 minutes.</div></div>' +
-    '<div class="day-now-btns"><button class="day-ghost" id="pvImport">Import CSV</button><button class="day-ghost" id="pvExport">Download CSV</button><button class="day-ghost" id="pvChange">Change password</button><button class="day-primary" id="pvLock">Lock</button></div></div>' +
+    '<div class="dash-panel"><div class="day-now-top"><div><h3>&#128274; Personal (private)</h3><div class="day-sub">' + (pv.key ? 'Encrypted in this browser. Locks when you leave this tab or after 5 minutes.' : 'No password set. Anyone who opens this browser can see this tab. You can set a password any time.') + '</div></div>' +
+    '<div class="day-now-btns"><button class="day-ghost" id="pvImport">Import CSV</button><button class="day-ghost" id="pvExport">Download CSV</button>' + (pv.key ? '<button class="day-ghost" id="pvChange">Change password</button><button class="day-ghost" id="pvRemovePw">Remove password</button><button class="day-primary" id="pvLock">Lock</button>' : '<button class="day-primary" id="pvSetPw">Set a password</button>') + '</div></div>' +
     '<input type="file" id="pvFile" accept=".csv,text/csv" style="display:none;">' +
     (pvMsg ? '<div class="day-msg" style="margin-top:10px;">' + pvMsg + '</div>' : '') +
     '<div style="margin:12px 0 4px;">' + chips + '</div>' +
@@ -5897,7 +5904,7 @@ function renderPersonalScreen() {
     (list.length ? '<div class="pv-list">' + list.slice(0, 200).map(function (e) { return '<div class="pv-row"><span class="pv-d">' + e.date + '</span><span class="pv-t">' + pvEsc(e.description) + '<br><small>' + pvEsc(e.category) + (e.notes ? ' &middot; ' + pvEsc(e.notes) : '') + '</small></span><b class="' + (e.type === 'income' ? 'pv-in' : 'pv-out') + '">' + (e.type === 'income' ? '+' : '-') + pvMoney(e.amount, e.currency) + '</b><button class="e-delete" data-id="' + pvEsc(e.id) + '">&#10005;</button></div>'; }).join('') + (list.length > 200 ? '<p class="day-sub">Showing the newest 200. Use search to find older ones.</p>' : '') + '</div>' : '<p class="empty-msg">No entries yet. Press Import CSV and choose your ledger-entries.csv file.</p>') + '</div>';
 
   el.querySelectorAll('.rc-chip').forEach(function (b) { b.onclick = function () { pvFilter = b.dataset.f; pvMsg = ''; renderPersonalScreen(); }; });
-  document.getElementById('pvLock').onclick = function () { personalLock(); renderPersonalScreen(); };
+  var lk = document.getElementById('pvLock'); if (lk) lk.onclick = function () { personalLock(); renderPersonalScreen(); };
   document.getElementById('pvImport').onclick = function () { document.getElementById('pvFile').click(); };
   document.getElementById('pvFile').onchange = function (ev) {
     var f = ev.target.files && ev.target.files[0]; if (!f) return;
@@ -5920,12 +5927,24 @@ function renderPersonalScreen() {
     var csv = 'id,date,side,type,currency,amount,description,category,notes,chapter\n' + pv.data.entries.map(function (e) { return [e.id, e.date, 'Personal', e.type, e.currency, e.amount, q(e.description), q(e.category), q(e.notes), e.chapter].join(','); }).join('\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'personal-ledger-' + todayStr() + '.csv'; a.click();
   };
-  document.getElementById('pvChange').onclick = function () {
+  var chg = document.getElementById('pvChange'); if (chg) chg.onclick = function () {
     var p1 = prompt('New password (6+ characters):'); if (p1 == null) return;
     if (p1.length < 6) { alert('Use at least 6 characters.'); return; }
     if (prompt('Type the new password again:') !== p1) { alert('They did not match. Nothing changed.'); return; }
     var salt = crypto.getRandomValues(new Uint8Array(16));
     pvDeriveKey(p1, salt).then(function (key) { pv.key = key; pv.salt = salt; return pvSave(); }).then(function () { pvMsg = 'Password changed.'; renderPersonalScreen(); });
+  };
+  var sp = document.getElementById('pvSetPw'); if (sp) sp.onclick = function () {
+    var p1 = prompt('Choose a password (6+ characters). If you forget it nobody can recover it, so keep a copy of your CSV:'); if (p1 == null) return;
+    if (p1.length < 6) { alert('Use at least 6 characters.'); return; }
+    if (prompt('Type the password again:') !== p1) { alert('They did not match. Nothing changed.'); return; }
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    pvDeriveKey(p1, salt).then(function (key) { pv.key = key; pv.salt = salt; return pvSave(); }).then(function () { localStorage.removeItem(PV_OPEN_KEY); pvTouch(); pvMsg = 'Password set. Your personal records are now encrypted.'; renderPersonalScreen(); });
+  };
+  var rp = document.getElementById('pvRemovePw'); if (rp) rp.onclick = function () {
+    if (!confirm('Remove the password? Your personal records will be stored without protection in this browser.')) return;
+    pv.key = null; pv.salt = null;
+    pvSave().then(function () { localStorage.removeItem(PV_KEY); personalLock(); pvMsg = 'Password removed.'; renderPersonalScreen(); });
   };
   document.getElementById('pvSearch').oninput = function (ev) { pvSearch = ev.target.value; var pos = ev.target.selectionStart; renderPersonalScreen(); var s = document.getElementById('pvSearch'); s.focus(); s.setSelectionRange(pos, pos); };
   document.getElementById('pvAdd').onclick = function () {
