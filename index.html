@@ -3140,7 +3140,7 @@ document.getElementById('addIngredientBtn').addEventListener('click', () => {
 });
 
 // ================= EXPENSES SCREEN =================
-const expenseCategories = ['Electricity', 'Water', 'Coffee Beans', 'Rent', 'Ice', 'Gas', 'Cleaning', 'Transport', 'Other'];
+const expenseCategories = ['Electricity', 'Water', 'Coffee Beans', 'Rent', 'Ice', 'Gas', 'Cleaning', 'Transport', 'Printing & Marketing', 'Other'];
 
 function startOfWeek(d) {
   const date = new Date(d);
@@ -5541,6 +5541,15 @@ function seedRealMenu1() {
 }
 try { seedRealMenu1(); } catch (e) { console.error(e); }
 try { if (typeof renderCategories === 'function') { if (typeof currentCategory !== 'undefined' && !menu[currentCategory]) currentCategory = Object.keys(menu)[0]; renderCategories(); renderProducts(); } } catch (e) { console.error(e); }
+
+// One-time: menu printing cost (Rs 1,750) paid by Kalana before opening, 17 Dec 2026
+function seedMenuPrinting1() {
+  if (localStorage.getItem('fineapple_seed_print1')) return;
+  expenses.push({ id: 'menu-print-1', date: new Date('2026-12-17T10:20:00+05:30').toISOString(), category: 'Printing & Marketing', note: 'Printing the cafe menu (opening setup)', amount: 1750 });
+  saveExpenses();
+  localStorage.setItem('fineapple_seed_print1', '1');
+}
+try { seedMenuPrinting1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
