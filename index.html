@@ -5790,6 +5790,10 @@ function pvImportRows(list) {
       var eid = 'ledger-' + id;
       var rec = { id: eid, date: dateInputToIso(r.date), category: PV_CAT_MAP[r.category] || r.category || 'Other', note: String(r.description + (r.notes ? ' - ' + r.notes : '')).replace(/</g, '&lt;'), amount: amount, src: 'ledger', chapter: Number(r.chapter) || 2 };
       var ex = expenses.filter(function (x) { return x.id === eid; })[0];
+      if (!ex) {
+        ex = expenses.filter(function (x) { return !x.src && x.amount === amount && new Date(x.date).toDateString() === new Date(rec.date).toDateString(); })[0];
+        if (ex) { Object.assign(ex, rec); res.cUpd++; return; }
+      }
       if (!ex) { expenses.push(rec); res.cAdd++; }
       else if (ex.amount !== rec.amount || ex.category !== rec.category || ex.note !== rec.note || ex.date !== rec.date) { Object.assign(ex, rec); res.cUpd++; }
       else res.skip++;
@@ -5939,6 +5943,61 @@ function renderPersonalScreen() {
     };
   });
 }
+
+
+
+// ================= BILLS 14-17 Dec 2026 (12 bills + incense) into Purchases / costing =================
+function seedBills1() {
+  var FLAG = 'fineapple_seed_bills1';
+  if (localStorage.getItem(FLAG)) return;
+  var ing = function (d, sup, bill, item, qty, unit, total, cat, note) {
+    recordPurchase({ date: d, supplier: sup, billNo: bill, kind: 'ingredient', item: item, qty: qty, unit: unit, total: total, category: '', note: note || '' });
+    var x = ingredients[item]; if (x) { if (cat) x.category = cat; if (note) x.note = note; }
+  };
+  var ast = function (d, sup, bill, item, qty, total, cat, note) {
+    recordPurchase({ date: d, supplier: sup, billNo: bill, kind: 'asset', item: item, qty: qty, unit: 'pcs', total: total, category: cat, note: note || '' });
+  };
+  var CG = 'Cargills Food City Express, Unawatuna', SF = 'Seafair, Megalle, Galle';
+  // 14 Dec
+  ing('2026-12-14', CG, '180', 'Milk', 1000, 'ml', 580, 'Dairy & Milk', 'Ambewela fresh milk 1 L Rs 580 (Cargills 14 Dec), WonRich 1 L Rs 500 (Seafair 16 Dec). Cost is the running average.');
+  // 15 Dec
+  ast('2026-12-15', 'Senadhi Suppliers, Unawatuna', '2105566', 'Harris E-Sy 5 inch brush', 1, 1180, 'Cafe fit-out');
+  ast('2026-12-15', 'Senadhi Suppliers, Unawatuna', '2105566', 'Dulux W/S paint Base A 1 L', 1, 3100, 'Cafe fit-out');
+  // 16 Dec
+  ast('2026-12-16', 'Ceylon City Mart, Galle', 'C259535', 'Cup 200 ml', 1, 375, 'Kitchen equipment');
+  ast('2026-12-16', 'Ceylon City Mart, Galle', 'C259535', 'Measuring cup XXL', 2, 1390, 'Kitchen equipment');
+  ast('2026-12-16', SF, '4109643', 'Smart Touch vinyl gloves (100)', 100, 3400, 'Consumables');
+  ing('2026-12-16', SF, '4109643', 'Cornflour', 250, 'g', 137.5, 'Spices & Dry Goods');
+  ing('2026-12-16', SF, '4109643', 'Icing Sugar', 500, 'g', 250, 'Spices & Dry Goods');
+  ing('2026-12-16', SF, '4109643', 'Happy Cow Cream Cheese (150 g)', 150, 'g', 1590, 'Dairy & Milk');
+  ing('2026-12-16', SF, '4109643', 'All-Purpose Cream', 1000, 'ml', 1950, 'Dairy & Milk', 'Red Cow whipping and cooking cream 1 L, Rs 1,950 (Seafair 16 Dec)');
+  ing('2026-12-16', SF, '4109643', 'Monin Blueberry Puree Syrup (1000 ml)', 1000, 'ml', 13440, 'Syrups & Batches', 'Seafair 16 Dec, Rs 13,440 per 1 L bottle');
+  ing('2026-12-16', SF, '4109643', 'Milk', 1000, 'ml', 500, 'Dairy & Milk');
+  ing('2026-12-16', SF, '4109643', 'Anchor Peach Apricot Yoghurt (100 g)', 300, 'g', 570, 'Dairy & Milk', 'Confirmed Rs 190 per 100 g cup (Seafair 16 Dec)');
+  ing('2026-12-16', SF, '4109643', 'Lotus Biscoff Spread (400 g)', 400, 'g', 3490, 'Spices & Dry Goods');
+  ing('2026-12-16', SF, '4109643', 'Sugar', 1000, 'g', 260, 'Spices & Dry Goods', 'White sugar pack Rs 260. Pack size not on the bill, assumed 1 kg.');
+  ing('2026-12-16', SF, '4109643', 'Brown Sugar', 1000, 'g', 295, 'Spices & Dry Goods', 'Brown sugar pack Rs 320 less Rs 25 discount. Pack size not on the bill, assumed 1 kg.');
+  ast('2026-12-16', 'M.S.M. Salie Super Center, Galle', '17', 'Lemon squeezer', 1, 2850, 'Kitchen equipment');
+  ast('2026-12-16', 'M.S.M. Salie Super Center, Galle', '17', 'Ice cream scooper', 1, 2100, 'Kitchen equipment');
+  ing('2026-12-16', 'Ubayanandana Vegi Shop, Dewata, Galle', '000049', 'Limes', 600, 'g', 720, 'Fruit & Juice', 'Limes (dehi) Rs 1,200 per kg');
+  ast('2026-12-16', 'Keson Showroom, Galle', '832', 'Vista wall fan', 1, 8250, 'Cafe fit-out', 'Handwritten date read as 16 Dec, to confirm');
+  // 17 Dec
+  ing('2026-12-17', SF, '7183514', 'Matcha Green Tea (pack, size not noted)', 1, 'pcs', 3950, 'Coffee & Tea', 'Seafair 17 Dec, Rs 3,950 per pack. Weight not on the bill - tell me the grams and I will convert it to cost per gram.');
+  ast('2026-12-17', SF, '7183514', 'Sponge scrubber (L)', 1, 230, 'Cleaning & pest control');
+  ast('2026-12-17', SF, '7183514', 'Fly bait liquid 500 ml', 1, 895, 'Cleaning & pest control');
+  ast('2026-12-17', SF, '7183514', 'Pure Fast hand wash citrus 250 ml', 1, 380, 'Cleaning & pest control');
+  ast('2026-12-17', SF, '7183514', 'Mortein insect killer lemon 250 ml', 1, 1100, 'Cleaning & pest control');
+  ast('2026-12-17', SF, '7183514', 'Good Knight cordless liquidator', 2, 990, 'Cleaning & pest control');
+  ast('2026-12-17', CG, '37', 'Panasonic alkaline AA batteries (2)', 1, 780, 'Consumables');
+  ing('2026-12-17', CG, '37', 'Magic Vanilla Ice Cream (tub, size not noted)', 1, 'pcs', 630, 'Dairy & Milk', 'Cargills 17 Dec, Rs 630 per tub. Size not on the bill - tell me the litres/scoops for the brownie costing.');
+  ing('2026-12-17', CG, '37', 'Kotmale Vanilla Milk (180 ml)', 360, 'ml', 280, 'Dairy & Milk', '2 packs at Rs 140. Pack size assumed 180 ml like the other Kotmale milks.');
+  ast('2026-12-17', 'Diastar International, Galle', '0590', 'Camel stand blender Y-60', 1, 10000, 'Kitchen equipment', '6 months warranty');
+  ast('2026-12-17', 'New Metro Electronics, Galle', '', 'TT wire', 10, 950, 'Cafe fit-out');
+  ast('2026-12-17', '', '', 'Incense sticks', 1, 200, 'Decor & supplies', 'No bill');
+  saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedBills1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
