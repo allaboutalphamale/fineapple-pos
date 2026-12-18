@@ -5372,9 +5372,9 @@ function dayTime(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour:
 function dayDate(iso) { return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
 function sameLocalDay(a, b) { return new Date(a).toDateString() === new Date(b).toDateString(); }
 
-function shiftTotals(sh) {
+function shiftTotals(sh, endIso) {
   var start = new Date(sh.openedAt).getTime();
-  var end = sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now();
+  var end = endIso ? new Date(endIso).getTime() : (sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now());
   var t = { cash: 0, card: 0, comp: 0, compValue: 0, orders: 0, expenses: 0 };
   getSavedOrders().forEach(function (o) {
     var ts = new Date(o.dateTime).getTime();
@@ -5450,19 +5450,26 @@ function openDayDialog(msg) {
 
 function closeDayDialog() {
   var sh = currentShift(); if (!sh) return;
-  var t = shiftTotals(sh);
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function toLocalInput(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  var stale = !sameLocalDay(sh.openedAt, new Date());
+  var defClose = new Date();
+  if (stale) { defClose = new Date(sh.openedAt); defClose.setHours(22, 0, 0, 0); if (defClose < new Date(sh.openedAt)) defClose = new Date(sh.openedAt); }
+  var t = shiftTotals(sh, defClose.toISOString());
   var ov = dayModal(
     '<div class="rc-modal-head"><h3>Close Fineapple Day</h3><button class="rc-x" id="dayCancel">Back</button></div>' +
     '<p class="day-sub">Opened ' + dayDate(sh.openedAt) + ' at ' + dayTime(sh.openedAt) + ' &middot; ' + t.orders + ' orders</p>' +
     '<div class="day-calc">' +
       '<div><span>Opening float</span><b>' + rsD(sh.openingFloat) + '</b></div>' +
-      '<div><span>+ Cash sales</span><b>' + rsD(t.cash) + '</b></div>' +
+      '<div><span>+ Cash sales</span><b id="dayCashSales">' + rsD(t.cash) + '</b></div>' +
       '<div class="day-row-in"><span>&minus; Cash paid out of the drawer today (expenses)</span><input type="number" id="dayPaidOut" value="' + (t.expenses || 0) + '"></div>' +
       '<div class="day-expected"><span>Should be in the drawer</span><b id="dayExpected"></b></div>' +
-      '<div class="day-other"><span>Card sales (not cash)</span><b>' + rsD(t.card) + '</b></div>' +
+      '<div class="day-other"><span>Card sales (not cash)</span><b id="dayCardSales">' + rsD(t.card) + '</b></div>' +
       (t.comp ? '<div class="day-other"><span>Complimentary (' + t.comp + ')</span><b>' + rsD(t.compValue) + '</b></div>' : '') +
     '</div>' +
-    '<label class="day-lbl">Cash you counted now</label>' +
+    '<label class="day-lbl">Day closed at (change it if you are closing a past day)</label>' +
+    '<input type="datetime-local" id="dayCloseAt" class="day-input" value="' + toLocalInput(defClose) + '">' +
+    '<label class="day-lbl">Cash you counted at closing</label>' +
     '<input type="number" id="dayCounted" class="day-input" placeholder="Count the cashier and type it">' +
     '<div class="day-diff" id="dayDiff"></div>' +
     '<label class="day-lbl">Cash you take out (to bank / owner), optional</label>' +
@@ -5482,6 +5489,16 @@ function closeDayDialog() {
     d.textContent = Math.abs(diff) < 1 ? 'Perfect, the cash matches.' : (diff > 0 ? 'Over by ' + rsD(diff) : 'Short by ' + rsD(-diff));
     return exp;
   }
+  var paidTouched = false;
+  ov.querySelector('#dayPaidOut').addEventListener('input', function () { paidTouched = true; });
+  ov.querySelector('#dayCloseAt').onchange = function () {
+    var v = ov.querySelector('#dayCloseAt').value; if (!v) return;
+    t = shiftTotals(sh, new Date(v).toISOString());
+    ov.querySelector('#dayCashSales').textContent = rsD(t.cash);
+    ov.querySelector('#dayCardSales').textContent = rsD(t.card);
+    if (!paidTouched) ov.querySelector('#dayPaidOut').value = t.expenses || 0;
+    calc();
+  };
   ov.querySelector('#dayPaidOut').oninput = calc;
   ov.querySelector('#dayCounted').oninput = calc;
   calc();
@@ -5489,10 +5506,14 @@ function closeDayDialog() {
   ov.querySelector('#dayCloseBtn').onclick = function () {
     var cv = ov.querySelector('#dayCounted').value;
     if (cv === '' || isNaN(Number(cv))) { alert('Please count the cash in the cashier and type it.'); return; }
+    var atV = ov.querySelector('#dayCloseAt').value;
+    var at = atV ? new Date(atV) : new Date();
+    if (isNaN(at.getTime()) || at < new Date(sh.openedAt) || at > new Date(Date.now() + 60000)) { alert('The closing time must be after the day opened and not in the future.'); return; }
+    t = shiftTotals(sh, at.toISOString());
     var paid = Number(ov.querySelector('#dayPaidOut').value) || 0;
     var exp = sh.openingFloat + t.cash - paid;
     var take = Number(ov.querySelector('#dayTakeOut').value) || 0;
-    sh.closedAt = new Date().toISOString();
+    sh.closedAt = at.toISOString();
     sh.cashSales = t.cash; sh.cardSales = t.card; sh.compCount = t.comp; sh.compValue = t.compValue; sh.orderCount = t.orders;
     sh.paidOut = paid; sh.expectedCash = exp; sh.countedCash = Number(cv); sh.difference = Number(cv) - exp;
     sh.takenOut = take; sh.leftInDrawer = Number(cv) - take;
@@ -5592,7 +5613,7 @@ function renderDayScreen() {
     if (sh && !sameLocalDay(sh.openedAt, new Date())) {
       closeDayDialog();
       var m = document.querySelector('#dayOverlay .day-sub');
-      if (m) m.insertAdjacentHTML('beforebegin', '<p class="day-msg">The day opened on ' + dayDate(sh.openedAt) + ' was never closed. Count the cashier and close it first, then open today.</p>');
+      if (m) m.insertAdjacentHTML('beforebegin', '<p class="day-msg">The day opened on ' + dayDate(sh.openedAt) + ' was never closed. Put the time you really finished (it is set to 10:00 PM, change it if needed), type the cash you counted, close it, then open today.</p>');
     } else if (!sh) {
       openDayDialog();
     }
