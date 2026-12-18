@@ -6179,6 +6179,16 @@ function seedIceTeaRecipes1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedIceTeaRecipes1(); } catch (e) { console.error(e); }
+
+
+// Tuk-tuk Rs 200 to get the board welded (18 Dec 2026, told by Kalana, no bill).
+function seedTuktuk1() {
+  if (localStorage.getItem('fineapple_seed_tuktuk1')) return;
+  expenses.push({ id: 'tuktuk-1', date: new Date('2026-12-18T10:00:00+05:30').toISOString(), category: 'Transport', note: 'Tuk-tuk to get the board welded', amount: 200 });
+  saveExpenses();
+  localStorage.setItem('fineapple_seed_tuktuk1', '1');
+}
+try { seedTuktuk1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
