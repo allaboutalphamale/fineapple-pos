@@ -6208,6 +6208,56 @@ function seedBiscoffVodka1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedBiscoffVodka1(); } catch (e) { console.error(e); }
+
+
+// Watalappan and Kiri Pani cocktail recipes (21 Dec 2026), from Kalana's notes.
+function seedWatalappanKiri1() {
+  var FLAG = 'fineapple_seed_watkiri1';
+  if (localStorage.getItem(FLAG)) return;
+  function moveBatch(a, b) {
+    renameIngredientEverywhere(a, b);
+    if (batchRecipes[a] && !batchRecipes[b]) { batchRecipes[b] = batchRecipes[a]; }
+    delete batchRecipes[a];
+    batchLog.forEach(function (r) { if (r.output === a) r.output = b; });
+  }
+  function ens(name, unit, cat, note) {
+    if (!ingredients[name]) ingredients[name] = { baseQty: 0, baseUnit: unit, minLevel: null, costPerBase: null, category: cat || '', note: note || '' };
+    else if (note && !ingredients[name].note) ingredients[name].note = note;
+  }
+  // 1) the two batches made earlier were really infusions: arrack infused with watalappan, and vodka infused with mango + kithul
+  moveBatch('Watalappan', 'Watalappan Infused Arrack');
+  moveBatch('Kiri Pani', 'Mango Vodka');
+  ens('Watalappan Infused Arrack', 'ml'); ens('Mango Vodka', 'ml');
+  if (ingredients['Watalappan Infused Arrack']) ingredients['Watalappan Infused Arrack'].note = 'Brown + white arrack infused with watalappan cups.';
+  if (ingredients['Mango Vodka']) ingredients['Mango Vodka'].note = 'Rockland Keroff Vodka infused with mango + kithul syrup.';
+  // 2) new ingredients
+  ens('Plain Yogurt', 'ml', 'Dairy & Milk', 'Brand not recorded yet.');
+  ens('Lime Juice', 'ml', 'Fruit & Juice', 'Squeezed from limes. Price per ml not set yet.');
+  ens('Orange Juice', 'ml', 'Fruit & Juice', 'Squeezed from oranges. Price per ml not set yet.');
+  ens('Watalappan Syrup', 'ml', 'Syrups & Batches', 'Caramelised, then simmered with the coconut milk. Yield 180 ml.');
+  ens('Kithul Cordial', 'ml', 'Syrups & Batches', '100 ml kithul + 75 ml water + 25 ml lime.');
+  ens('Watalappan Cocktail Batch', 'ml', 'Syrups & Batches', 'Clarified milk punch. Finish each drink with 5 ml Coconut Rum Infusion (homemade).');
+  ens('Kiri Pani', 'ml', 'Syrups & Batches', 'Clarified with yogurt. Finish each drink with 10 ml Coconut Liqueur (homemade) + 5 ml Rockland Keroff Vodka.');
+  // 3) recipes
+  batchRecipes['Watalappan Syrup'] = [
+    { ingredient: 'Kithul Syrup', amount: 100 }, { ingredient: 'Brown Sugar (pack)', amount: 100 }, { ingredient: 'Water', amount: 100 },
+    { ingredient: 'Cardamom', amount: 0.4 }, { ingredient: 'Vanilla Syrup', amount: 5 }, { ingredient: 'Nutmeg', amount: 1.75 },
+    { ingredient: 'Coconut Milk (from powder)', amount: 100 }];
+  expectedYields['Watalappan Syrup'] = 180;
+  batchRecipes['Watalappan Cocktail Batch'] = [
+    { ingredient: 'Watalappan Infused Arrack', amount: 50 }, { ingredient: 'Watalappan Syrup', amount: 30 }, { ingredient: 'Lime Juice', amount: 20 },
+    { ingredient: 'Milk', amount: 150 }, { ingredient: 'Coconut Milk (from powder)', amount: 50 }, { ingredient: 'Water', amount: 50 }];
+  expectedYields['Watalappan Cocktail Batch'] = 350;
+  batchRecipes['Kithul Cordial'] = [{ ingredient: 'Kithul Syrup', amount: 100 }, { ingredient: 'Water', amount: 75 }, { ingredient: 'Lime Juice', amount: 25 }];
+  expectedYields['Kithul Cordial'] = 200;
+  batchRecipes['Kiri Pani'] = [
+    { ingredient: 'Mango Vodka', amount: 40 }, { ingredient: 'Kithul Cordial', amount: 30 }, { ingredient: 'Lime Juice', amount: 15 },
+    { ingredient: 'Orange Juice', amount: 15 }, { ingredient: 'Plain Yogurt', amount: 160 }];
+  expectedYields['Kiri Pani'] = 260;
+  saveIngredients(); saveBatchRecipes(); saveBatchLog(); saveExpectedYields();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedWatalappanKiri1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
