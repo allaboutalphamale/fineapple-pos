@@ -6189,6 +6189,25 @@ function seedTuktuk1() {
   localStorage.setItem('fineapple_seed_tuktuk1', '1');
 }
 try { seedTuktuk1(); } catch (e) { console.error(e); }
+
+
+// Biscoff Vodka Infusion (21 Dec 2026): 250 ml Rockland Keroff Vodka + 20 g Lotus Biscoff Smooth Spread. Yield not given, 250 ml assumed.
+function seedBiscoffVodka1() {
+  var FLAG = 'fineapple_seed_biscoffvodka1';
+  if (localStorage.getItem(FLAG)) return;
+  var OUT = 'Biscoff Vodka Infusion';
+  if (!batchRecipes[OUT]) batchRecipes[OUT] = [{ ingredient: 'Rockland Keroff Vodka', amount: 250 }, { ingredient: 'Lotus Biscoff Smooth Spread (400 g)', amount: 20 }];
+  if (!batchLog.some(function (b) { return b.output === OUT; })) {
+    logSeedRun('seed-biscoff-vodka', OUT, 250);
+    var e = batchLog[batchLog.length - 1];
+    if (e && e.id === 'seed-biscoff-vodka') e.date = new Date('2026-12-21T10:30:00+05:30').toISOString();
+  }
+  expectedYields[OUT] = 250;
+  if (ingredients[OUT]) { ingredients[OUT].category = ingredients[OUT].category || ''; ingredients[OUT].note = '250 ml Rockland Keroff Vodka + 20 g Lotus Biscoff Smooth Spread (21 Dec 2026). Yield 250 ml assumed.'; }
+  saveBatchRecipes(); saveIngredients(); saveBatchLog(); saveExpectedYields();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedBiscoffVodka1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
