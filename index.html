@@ -1207,6 +1207,18 @@ body {
 .pv-in{color:#4A7C59;text-align:right}.pv-out{color:#C4523A;text-align:right}
 .pv-lock{min-height:60vh}
 .pv-empty{border:2px dashed #F26A4B;text-align:center}
+
+/* brands & price history */
+.si-brands { margin-top:6px; font-size:.82rem; }
+.si-brands summary { cursor:pointer; color:#0F3D3E; font-weight:600; }
+.si-brands table { width:100%; border-collapse:collapse; margin-top:4px; }
+.si-brands td, .si-brands th { padding:3px 6px; text-align:left; border-bottom:1px solid #eadfd3; font-weight:normal; }
+.si-brands th { color:#777; font-size:.75rem; }
+.pc-up { color:#C4523A; font-weight:700; } .pc-down { color:#4A7C59; font-weight:700; }
+.pc-row { padding:8px 0; border-bottom:1px solid #eadfd3; font-size:.9rem; }
+.pc-row small { color:#777; display:block; }
+.pc-menu { background:#FDF4ED; border-left:4px solid #F26A4B; padding:8px 10px; margin:6px 0; border-radius:6px; font-size:.9rem; }
+.pc-menu small { display:block; color:#555; margin-top:2px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1605,6 +1617,8 @@ body {
       <div class="dash-card"><span class="dash-label">Glassware, equipment &amp; supplies</span><span class="dash-value" id="purchTotalAssets">Rs. 0</span></div>
     </div>
 
+    <div class="dash-panel" id="priceAlertsPanel" style="margin-bottom:16px;"><h3>Price changes &amp; your menu</h3><div id="priceAlerts"></div></div>
+
     <div class="production-columns">
       <div class="dash-panel">
         <h3>Add a Purchase</h3>
@@ -1616,8 +1630,9 @@ body {
             <option value="ingredient">Ingredient or drink (adds to Stock)</option>
             <option value="asset">Non-food: glassware, equipment, supplies</option>
           </select>
-          <input type="text" id="purchItem" placeholder="Item (e.g. Milk, or Wine glass)" list="purchItemList">
+          <input type="text" id="purchItem" placeholder="Stock item (e.g. Milk, Vanilla Ice Cream, or Wine glass)" list="purchItemList">
           <datalist id="purchItemList"></datalist>
+          <input type="text" id="purchBrand" placeholder="Brand &amp; details (e.g. Kotmale Vanilla Ice Cream 1 L)">
           <div class="stock-add-row">
             <input type="number" id="purchQty" placeholder="Quantity">
             <select id="purchUnit">
@@ -2118,8 +2133,10 @@ function calculateProductCost(productName) {
 
 // Cost per base unit: the real (averaged) cost if known; otherwise, for something you make in-house,
 // an ESTIMATE from its batch recipe and expected yield. Returns null if it can't be worked out yet.
+var __costOverride = null;
 function effectiveCostPerBase(name, depth) {
   depth = depth || 0;
+  if (__costOverride && Object.prototype.hasOwnProperty.call(__costOverride, name)) return { cost: __costOverride[name], estimated: false };
   const ing = ingredients[name];
   if (ing && ing.costPerBase != null) return { cost: ing.costPerBase, estimated: false };
   if (depth > 5) return null;
@@ -3072,7 +3089,7 @@ function stockLedgerHtml(name, ctx) {
   const isBatch = !!batchRecipes[name] || batchLog.some(b => b.output === name);
   let inAmt = 0;
   if (isBatch) batchLog.forEach(b => { if (b.output === name) inAmt += toBaseQty(b.actualYield, b.unit); });
-  else purchases.forEach(p => { if (p.kind !== 'asset' && p.item === name) inAmt += toBaseQty(p.qty, p.unit); });
+  else purchases.forEach(p => { if (p.kind !== 'asset' && (p.stock || p.item) === name) inAmt += toBaseQty(p.qty, p.unit); });
   let usedPrep = 0;
   batchLog.forEach(r => (r.inputs || []).forEach(i => { if (i.ingredient === name) usedPrep += i.amount; }));
   let sold = 0, soldVia = 0;
@@ -3140,6 +3157,7 @@ function renderStockScreen() {
         ${ing.baseQty < 0 ? '<span class="si-warning">NEGATIVE - not made/bought yet</span>' : ''}
         ${value != null ? `<span class="si-value">Value: Rs. ${value.toLocaleString()}</span>` : '<span class="si-value" style="color:#C4523A;">No cost set</span>'}
         ${stockLedgerHtml(name, stockCtx)}
+        ${brandLotsHtml(name)}
       </div>
       <div class="si-actions">
         <span class="si-qty">${formatQty(ing.baseQty, family)}</span>
@@ -4328,12 +4346,14 @@ function updatePurchaseFormMode() {
   const isIngredient = document.getElementById('purchKind').value === 'ingredient';
   document.getElementById('purchUnit').style.display = isIngredient ? '' : 'none';
   document.getElementById('purchCategory').style.display = isIngredient ? 'none' : '';
+  var bEl = document.getElementById('purchBrand'); if (bEl) bEl.style.display = isIngredient ? '' : 'none';
 }
 document.getElementById('purchKind').addEventListener('change', updatePurchaseFormMode);
 
 function renderPurchasesScreen() {
   const dateEl = document.getElementById('purchDate');
   if (!dateEl.value) dateEl.value = todayStr();
+  try { renderPriceAlerts(); } catch (e) { console.error(e); }
 
   const itemList = document.getElementById('purchItemList');
   itemList.innerHTML = '';
@@ -4358,7 +4378,7 @@ function renderPurchasesScreen() {
       byCat[c].qty += p.qty; byCat[c].total += p.total;
     } else {
       ingTotal += p.total;
-      const gc = getCategory(p.item);
+      const gc = getCategory(p.stock || p.item);
       ingByCat[gc] = (ingByCat[gc] || 0) + p.total;
     }
   });
@@ -4433,15 +4453,22 @@ document.getElementById('addPurchaseBtn').addEventListener('click', () => {
     alert('Enter the item, the quantity and the total you paid.');
     return;
   }
-  const res = recordPurchase({
+  const brandEl = document.getElementById('purchBrand');
+  const brand = (kind === 'ingredient' && brandEl) ? brandEl.value.trim() : '';
+  const before = kind === 'ingredient' ? priceSnapshot(item) : null;
+  const entry = {
     date: document.getElementById('purchDate').value || todayStr(),
     supplier: document.getElementById('purchSupplier').value.trim(),
     billNo: document.getElementById('purchBillNo').value.trim(),
     kind: kind, item: item, qty: qty, unit: unit, total: total,
     category: kind === 'asset' ? (document.getElementById('purchCategory').value.trim() || 'Other') : '',
     note: ''
-  });
+  };
+  if (brand && brand !== item) { entry.item = brand; entry.stock = item; }
+  const res = recordPurchase(entry);
   if (res.error) { alert(res.error); return; }
+  if (kind === 'ingredient') { try { announcePriceChange(item, before); } catch (e) { console.error(e); } }
+  if (brandEl) brandEl.value = '';
   document.getElementById('purchItem').value = '';
   document.getElementById('purchQty').value = '';
   document.getElementById('purchTotal').value = '';
@@ -6277,6 +6304,150 @@ function fixKiriYogurt1() {
   localStorage.setItem(FLAG, '1');
 }
 try { fixKiriYogurt1(); } catch (e) { console.error(e); }
+
+
+// ================= BRANDS, PRICE HISTORY AND MENU PRICE ALERTS (21 Dec 2026) =================
+// One stock item (e.g. "Vanilla Ice Cream") can be bought in many brands. Every purchase is a "lot" with its own brand and price.
+// Remaining stock per brand is worked out oldest-first (FIFO) from what was bought and what is left.
+function escH(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function perUnit(baseUnit) { return baseUnit === 'ml' ? { mult: 1000, label: 'L' } : (baseUnit === 'g' ? { mult: 1000, label: 'kg' } : { mult: 1, label: 'pc' }); }
+function fmtUnitPrice(u, baseUnit) { var pu = perUnit(baseUnit); var v = u * pu.mult; return 'Rs ' + (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2)) + ' per ' + pu.label; }
+
+function lotsFor(name) {
+  var ing = ingredients[name]; if (!ing) return { lots: [], extra: 0 };
+  var rows = [];
+  purchases.forEach(function (p, i) { if (p.kind !== 'asset' && (p.stock || p.item) === name) rows.push({ p: p, i: i }); });
+  rows.sort(function (a, b) { return String(a.p.date || '').localeCompare(String(b.p.date || '')) || a.i - b.i; });
+  var lots = rows.map(function (x) {
+    var q = toBaseQty(x.p.qty, x.p.unit);
+    return { brand: x.p.item, date: x.p.date || '', supplier: x.p.supplier || '', qty: q, total: x.p.total, unit: q > 0 ? x.p.total / q : 0, left: q };
+  });
+  var bought = 0; lots.forEach(function (l) { bought += l.qty; });
+  var consumed = Math.max(0, bought - Math.max(ing.baseQty, 0));
+  lots.forEach(function (l) { var t = Math.min(l.left, consumed); l.left -= t; consumed -= t; });
+  return { lots: lots, extra: Math.max(0, ing.baseQty - bought) };
+}
+
+// Latest paid price and the price before it (the last time it was different).
+function priceSnapshot(name) {
+  var L = lotsFor(name).lots.filter(function (l) { return l.unit > 0; });
+  if (!L.length) return null;
+  var now = L[L.length - 1], before = null;
+  for (var i = L.length - 2; i >= 0; i--) { if (Math.abs(L[i].unit - now.unit) / now.unit > 0.005) { before = L[i]; break; } }
+  return { now: now, before: before };
+}
+
+function brandLotsHtml(name) {
+  var L = lotsFor(name); if (!L.lots.length) return '';
+  var ing = ingredients[name], bu = ing.baseUnit;
+  var snap = priceSnapshot(name), head = '';
+  if (snap && snap.before) {
+    var pct = (snap.now.unit - snap.before.unit) / snap.before.unit * 100;
+    head = '<div class="si-ledger">Price now <strong>' + fmtUnitPrice(snap.now.unit, bu) + '</strong> (' + escH(snap.now.brand) + ', ' + snap.now.date + ') &middot; before ' + fmtUnitPrice(snap.before.unit, bu) + ' (' + escH(snap.before.brand) + ', ' + snap.before.date + ') <span class="' + (pct > 0 ? 'pc-up">&#9650; +' : 'pc-down">&#9660; ') + pct.toFixed(1) + '%</span></div>';
+  }
+  var byBrand = {}, order = [];
+  L.lots.forEach(function (l) { if (!byBrand[l.brand]) { byBrand[l.brand] = { brand: l.brand, left: 0, last: l }; order.push(l.brand); } byBrand[l.brand].left += l.left; byBrand[l.brand].last = l; });
+  var fam = unitFamily[bu];
+  var rows = order.map(function (b) { var x = byBrand[b]; return '<tr><td>' + escH(x.brand) + '</td><td>' + (x.left > 0 ? formatQty(x.left, fam) : '-') + '</td><td>' + (x.last.unit > 0 ? fmtUnitPrice(x.last.unit, bu) : 'free') + '</td><td>' + x.last.date + '</td></tr>'; }).join('');
+  if (L.extra > 0) rows += '<tr><td>Earlier stock (brand not recorded)</td><td>' + formatQty(L.extra, fam) + '</td><td></td><td></td></tr>';
+  var hist = L.lots.map(function (l) { return '<tr><td>' + l.date + '</td><td>' + escH(l.brand) + '</td><td>' + (l.unit > 0 ? fmtUnitPrice(l.unit, bu) : 'free') + '</td><td>' + (l.supplier ? escH(l.supplier) : '') + '</td></tr>'; }).join('');
+  return head + '<details class="si-brands"><summary>Brands &amp; price history (' + order.length + ' brand' + (order.length > 1 ? 's' : '') + ')</summary>' +
+    '<table><tr><th>Brand</th><th>Left (oldest used first)</th><th>Last price</th><th>Last bought</th></tr>' + rows + '</table>' +
+    '<table><tr><th>Date</th><th>Brand</th><th>Price paid</th><th>Supplier</th></tr>' + hist + '</table></details>';
+}
+
+function allPriceChanges() {
+  var out = [];
+  Object.keys(ingredients).forEach(function (n) {
+    var s = priceSnapshot(n); if (!s || !s.before) return;
+    out.push({ name: n, now: s.now, before: s.before, pct: (s.now.unit - s.before.unit) / s.before.unit * 100, unit: ingredients[n].baseUnit });
+  });
+  out.sort(function (a, b) { return String(b.now.date).localeCompare(String(a.now.date)); });
+  return out;
+}
+
+// Cost of every menu item at the newest prices versus the prices before them.
+function menuCostWith(map, productName) {
+  __costOverride = map;
+  try { return calculateProductCostDetailed(productName).ingredientCost; } finally { __costOverride = null; }
+}
+function menuImpact(changes) {
+  var nowMap = {}, beforeMap = {};
+  changes.forEach(function (c) { nowMap[c.name] = c.now.unit; beforeMap[c.name] = c.before.unit; });
+  var res = [];
+  Object.keys(menu).forEach(function (cat) {
+    menu[cat].forEach(function (it) {
+      if (!recipes[it.name] || !recipes[it.name].length) return;
+      var a = menuCostWith(beforeMap, it.name), b = menuCostWith(nowMap, it.name);
+      if (Math.abs(b - a) < 0.5) return;
+      res.push({ name: it.name, price: it.price, before: a, now: b });
+    });
+  });
+  return res;
+}
+
+function renderPriceAlerts() {
+  var el = document.getElementById('priceAlerts'); if (!el) return;
+  var ch = allPriceChanges();
+  if (!ch.length) { el.innerHTML = '<p class="empty-msg" style="text-align:left;">No price changes yet. When you buy something at a different price (or a different brand), the old and new price show here, with the menu items it affects.</p>'; return; }
+  var html = ch.map(function (c) {
+    var up = c.pct > 0;
+    return '<div class="pc-row"><strong>' + escH(c.name) + '</strong> &middot; before ' + fmtUnitPrice(c.before.unit, c.unit) + ' (' + escH(c.before.brand) + ', ' + c.before.date + ') &rarr; now <strong>' + fmtUnitPrice(c.now.unit, c.unit) + '</strong> (' + escH(c.now.brand) + ', ' + c.now.date + ') <span class="' + (up ? 'pc-up">&#9650; +' : 'pc-down">&#9660; ') + c.pct.toFixed(1) + '%</span></div>';
+  }).join('');
+  var imp = menuImpact(ch);
+  if (imp.length) {
+    html += '<h4 style="margin:14px 0 4px;">Menu items affected</h4>';
+    imp.sort(function (a, b) { return (b.now - b.before) / (b.before || 1) - (a.now - a.before) / (a.before || 1); });
+    html += imp.map(function (m) {
+      var d = m.now - m.before, up = d > 0;
+      var mBefore = m.price > 0 ? (m.price - m.before) / m.price * 100 : 0, mNow = m.price > 0 ? (m.price - m.now) / m.price * 100 : 0;
+      var sug = up && m.before > 0 ? Math.ceil(m.price * m.now / m.before / 50) * 50 : null;
+      return '<div class="pc-menu"><strong>' + escH(m.name) + '</strong>: ingredient cost Rs ' + Math.round(m.before) + ' &rarr; Rs ' + Math.round(m.now) + ' <span class="' + (up ? 'pc-up">&#9650; +Rs ' : 'pc-down">&#9660; -Rs ') + Math.abs(Math.round(d)) + '</span> &middot; your price Rs ' + m.price + ' &middot; margin ' + mBefore.toFixed(1) + '% &rarr; ' + mNow.toFixed(1) + '%' +
+        (up && sug && sug > m.price ? '<small>To keep the same margin as before, the price would need to be about <strong>Rs ' + sug + '</strong>.</small>' : (up ? '<small>Your current price still covers it, but check the margin.</small>' : '')) + '</div>';
+    }).join('');
+  }
+  el.innerHTML = html;
+}
+
+// Shown right after saving a purchase whose price differs from the last one.
+function announcePriceChange(name, beforeSnap) {
+  var s = priceSnapshot(name); if (!s || !beforeSnap || !beforeSnap.now) return;
+  var oldP = beforeSnap.now.unit, newP = s.now.unit;
+  if (!(oldP > 0) || Math.abs(newP - oldP) / oldP < 0.01) return;
+  var pct = (newP - oldP) / oldP * 100, bu = ingredients[name].baseUnit;
+  var a = {}, b = {}; a[name] = oldP; b[name] = newP;
+  var hit = [];
+  Object.keys(menu).forEach(function (cat) { menu[cat].forEach(function (it) {
+    if (!recipes[it.name] || !recipes[it.name].length) return;
+    var c0 = menuCostWith(a, it.name), c1 = menuCostWith(b, it.name);
+    if (Math.abs(c1 - c0) >= 0.5) hit.push(it.name + ' (' + (c1 > c0 ? '+' : '-') + 'Rs ' + Math.abs(Math.round(c1 - c0)) + ')');
+  }); });
+  alert(name + ': price ' + (pct > 0 ? 'went UP ' : 'went down ') + Math.abs(pct).toFixed(1) + '%.\nBefore ' + fmtUnitPrice(oldP, bu) + ' (' + beforeSnap.now.brand + ')\nNow ' + fmtUnitPrice(newP, bu) + ' (' + s.now.brand + ')' +
+    (hit.length ? '\n\nMenu items affected: ' + hit.join(', ') + '.\n' + (pct > 0 ? 'Check if your menu prices still make enough profit.' : '') : ''));
+}
+
+// Existing items that are bought in more than one brand become one stock item with the brands inside (brand stays on each purchase line).
+function makeBrandPools1() {
+  var FLAG = 'fineapple_brandpools1';
+  if (localStorage.getItem(FLAG)) return;
+  var pools = [
+    ['Magic Vanilla Ice Cream (tub)', 'Vanilla Ice Cream'],
+    ['Red Cow Whipping & Cooking Cream (1 L)', 'Whipping & Cooking Cream'],
+    ['Anchor Newdale Vanilla Flavoured Set Yoghurt (80 g cup)', 'Set Yoghurt']
+  ];
+  pools.forEach(function (pr) {
+    var oldN = pr[0], poolN = pr[1];
+    if (!ingredients[oldN]) return;
+    var rows = purchases.filter(function (p) { return p.kind !== 'asset' && p.item === oldN; });
+    renameIngredientEverywhere(oldN, poolN);
+    rows.forEach(function (p) { p.item = oldN; p.stock = poolN; });
+    var ing = ingredients[poolN];
+    if (ing) ing.note = (ing.note ? ing.note + ' ' : '') + 'Kept as one stock item. Every brand you buy is listed inside (Brands & price history).';
+  });
+  saveIngredients(); savePurchases(); saveRecipes(); saveBatchRecipes();
+  localStorage.setItem(FLAG, '1');
+}
+try { makeBrandPools1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
