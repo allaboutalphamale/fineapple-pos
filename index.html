@@ -6258,6 +6258,25 @@ function seedWatalappanKiri1() {
   localStorage.setItem(FLAG, '1');
 }
 try { seedWatalappanKiri1(); } catch (e) { console.error(e); }
+
+
+// Yoghurt used in Kiri Pani = Anchor Newdale Vanilla Flavoured Set Yoghurt, 80 g cup, MRP Rs 80 (from Kalana's photos, 21 Dec 2026).
+function fixKiriYogurt1() {
+  var FLAG = 'fineapple_fix_kiriyog1';
+  if (localStorage.getItem(FLAG)) return;
+  var NEW = 'Anchor Newdale Vanilla Flavoured Set Yoghurt (80 g cup)';
+  renameIngredientEverywhere('Plain Yogurt', NEW);
+  if (!ingredients[NEW]) ingredients[NEW] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: null, category: 'Dairy & Milk' };
+  var y = ingredients[NEW];
+  y.baseUnit = 'g'; y.category = 'Dairy & Milk';
+  if (y.costPerBase == null || y.baseQty <= 0) y.costPerBase = 80 / 80;
+  y.note = 'Anchor Newdale vanilla flavoured set yoghurt, 80 g cup, MRP Rs 80 (Rs 1 per g). Fat 3.33 g/100 g, salt 0.09 g/100 g, DR20 probiotics. MFD 26.11.2026, EXP 10.01.2027. Price is the printed MRP until a real bill is entered. 2 cups = 160 g.';
+  (batchRecipes['Kiri Pani'] || []).forEach(function (l) { if (l.ingredient === NEW) l.amount = 160; });
+  if (ingredients['Kiri Pani']) ingredients['Kiri Pani'].note = 'Clarified with 160 g (2 cups) Anchor Newdale vanilla set yoghurt. Finish each drink with 10 ml Coconut Liqueur (homemade) + 5 ml Rockland Keroff Vodka.';
+  saveIngredients(); saveBatchRecipes(); savePurchases();
+  localStorage.setItem(FLAG, '1');
+}
+try { fixKiriYogurt1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
