@@ -1219,6 +1219,14 @@ body {
 .pc-row small { color:#777; display:block; }
 .pc-menu { background:#FDF4ED; border-left:4px solid #F26A4B; padding:8px 10px; margin:6px 0; border-radius:6px; font-size:.9rem; }
 .pc-menu small { display:block; color:#555; margin-top:2px; }
+
+.take-box{margin:10px 0 4px;text-align:left;background:#FDF4ED;border-radius:10px;padding:8px 10px}
+.take-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #eadfd3}
+.take-row:last-child{border-bottom:none}
+.take-name small{display:block;color:#777;font-size:.75rem}
+.take-ctl{display:flex;align-items:center;gap:10px}
+.take-ctl button{width:34px;height:34px;border-radius:50%;border:none;background:#0F3D3E;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.take-ctl b{min-width:20px;text-align:center}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1336,6 +1344,10 @@ body {
         <textarea id="discDesc" rows="2" placeholder="Why is the discount given? e.g. Regular, comes every day"></textarea>
         <div class="disc-sum" id="discSum"></div>
         <button class="disc-remove" id="discRemove" type="button">Remove discount</button>
+      </div>
+      <div class="take-box" id="takeBox" style="display:none;">
+        <div class="comp-lbl">Takeaway items (free, not charged)</div>
+        <div id="takeRows"></div>
       </div>
       <div class="cash-tender" id="cashTender" style="display:none;">
         <span class="cash-tender-label">Notes received:</span>
@@ -1978,10 +1990,11 @@ function saveIngredients() {
   localStorage.setItem(INGREDIENTS_KEY, JSON.stringify(ingredients));
 }
 // ---------- Categories (Alcohol / Coffee / Dairy / ...) ----------
-const CATEGORIES = ['Alcohol', 'Coffee & Tea', 'Dairy & Milk', 'Food & Bakery', 'Syrups & Batches', 'Fruit & Juice', 'Spices & Dry Goods', 'Other'];
+const CATEGORIES = ['Alcohol', 'Coffee & Tea', 'Dairy & Milk', 'Food & Bakery', 'Syrups & Batches', 'Fruit & Juice', 'Spices & Dry Goods', 'Takeaway & Packaging', 'Other'];
 function guessCategory(name) {
   const n = String(name).toLowerCase();
   if (/arrack|vodka|rum|gin\b|whisk|brandy|tequila|liqueur|wine|beer|vermouth|bitters|campari|aperol|triple sec|cognac|scotch|bourbon/.test(n)) return 'Alcohol';
+  if (/\bstraws?\b|take.?away|dessert box|packag/.test(n)) return 'Takeaway & Packaging';
   if (/bread|cake|brownie|cookie|pastry|muffin|croissant|sandwich|\(pack\)/.test(n)) return 'Food & Bakery';
   if (/coffee|espresso|tea\b|matcha|cocoa|chocolate/.test(n)) return 'Coffee & Tea';
   if (/milk|yogurt|yoghurt|cream|butter|cheese|curd/.test(n)) return 'Dairy & Milk';
@@ -2479,6 +2492,7 @@ function renderCart() {
 function openPaymentOverlay() {
   if (cart.length === 0) return;
   resetDiscountUi();
+  takeawayCounts = {}; renderTakeBox();
   refreshPaymentTotal();
   renderPayment();
   renderCashTender();
@@ -2544,6 +2558,9 @@ document.getElementById('checkoutBtn').addEventListener('click', () => {
     order.comp = { reason: document.getElementById('compReason').value, description: document.getElementById('compDesc').value.trim(), who: document.getElementById('compWho').value.trim() };
     document.getElementById('compReason').value = ''; document.getElementById('compDesc').value = ''; document.getElementById('compWho').value = '';
   }
+  var tk = takeawayOrderLines();
+  if (tk.length) { order.takeaway = tk; order.takeCost = tk.reduce(function (a, t) { return a + t.qty * (t.cost || 0); }, 0); }
+  takeawayCounts = {};
   saveOrderRecord(order);
   deductStockForOrder(order);
 
@@ -2602,6 +2619,7 @@ function showReceipt(order) {
     <div class="r-line"><span>${i.qty} × ${i.name}</span><span>Rs. ${i.price * i.qty}</span></div>
   `).join('');
 
+  const takeHtml = (order.takeaway && order.takeaway.length) ? '<div class="r-line" style="font-size:12px;color:#555;"><span>Takeaway (free): ' + order.takeaway.map(t => t.qty + ' × ' + escH(t.name)).join(', ') + '</span></div>' : '';
   let cashHtml = '';
   if (order.cash) {
     const notesLine = Object.entries(order.cash.notes)
@@ -2628,6 +2646,7 @@ function showReceipt(order) {
     <div class="r-line"><strong>Order #${order.orderNumber}</strong></div>
     <hr>
     ${itemsHtml}
+    ${takeHtml}
     <hr>
     ${order.discount ? `<div class="r-line"><span>Subtotal</span><span>Rs. ${order.subtotal}</span></div><div class="r-line" style="color:#C4523A;"><span>Discount${order.discount.type === 'pct' ? ' (' + order.discount.value + '%)' : ''}</span><span>- Rs. ${order.discount.amount}</span></div><div style="font-size:12px;color:#555;margin:2px 0 6px;"><b>Reason:</b> ${order.discount.reason}<br><b>Situation:</b> ${String(order.discount.description).replace(/</g, '&lt;')}</div>` : ''}
     <div class="r-line r-total"><span>Total</span><span>Rs. ${order.total}</span></div>
@@ -3008,6 +3027,7 @@ function deductStockForOrder(order) {
       changed = true;
     });
   });
+  (order.takeaway || []).forEach(t => { if (ingredients[t.name]) { ingredients[t.name].baseQty -= t.qty; changed = true; } });
   if (changed) saveIngredients();
 }
 
@@ -3107,6 +3127,8 @@ function stockLedgerHtml(name, ctx) {
   parts.push((isBatch ? 'Made ' : 'Bought ') + fmtAmt(inAmt, ub));
   parts.push('Used in preparations ' + fmtAmt(usedPrep, ub));
   parts.push('Sold ' + fmtAmt(sold + soldVia, ub));
+  var givenTk = 0; ctx.orders.forEach(o => (o.takeaway || []).forEach(t => { if (t.name === name) givenTk += t.qty; }));
+  if (givenTk > 0) parts.push('Given as takeaway ' + fmtAmt(givenTk, ub));
   parts.push('<strong>Left ' + fmtAmt(ing.baseQty, ub) + '</strong>');
   let html = '<div class="si-ledger">' + parts.join(' &middot; ') + '</div>';
   if (inside.length) html += '<div class="si-ledger si-inside">Now inside: ' + inside.join(', ') + '</div>';
@@ -5402,11 +5424,12 @@ function sameLocalDay(a, b) { return new Date(a).toDateString() === new Date(b).
 function shiftTotals(sh, endIso) {
   var start = new Date(sh.openedAt).getTime();
   var end = endIso ? new Date(endIso).getTime() : (sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now());
-  var t = { cash: 0, card: 0, comp: 0, compValue: 0, orders: 0, expenses: 0 };
+  var t = { cash: 0, card: 0, comp: 0, compValue: 0, orders: 0, expenses: 0, take: {}, takeCost: 0 };
   getSavedOrders().forEach(function (o) {
     var ts = new Date(o.dateTime).getTime();
     if (ts < start || ts > end) return;
     t.orders++;
+    (o.takeaway || []).forEach(function (x) { t.take[x.name] = (t.take[x.name] || 0) + x.qty; t.takeCost += x.qty * (x.cost || 0); });
     if (o.paymentMethod === 'Cash') t.cash += o.total;
     else if (o.paymentMethod === 'Card') t.card += o.total;
     else { t.comp++; t.compValue += o.total; }
@@ -5493,6 +5516,7 @@ function closeDayDialog() {
       '<div class="day-expected"><span>Should be in the drawer</span><b id="dayExpected"></b></div>' +
       '<div class="day-other"><span>Card sales (not cash)</span><b id="dayCardSales">' + rsD(t.card) + '</b></div>' +
       (t.comp ? '<div class="day-other"><span>Complimentary (' + t.comp + ')</span><b>' + rsD(t.compValue) + '</b></div>' : '') +
+      (Object.keys(t.take).length ? '<div class="day-other"><span>Takeaway items given free: ' + Object.keys(t.take).map(function (k) { return t.take[k] + ' &times; ' + escH(k); }).join(', ') + '</span><b>' + rsD(t.takeCost) + '</b></div>' : '') +
     '</div>' +
     '<label class="day-lbl">Day closed at (change it if you are closing a past day)</label>' +
     '<input type="datetime-local" id="dayCloseAt" class="day-input" value="' + toLocalInput(defClose) + '">' +
@@ -5544,6 +5568,7 @@ function closeDayDialog() {
     sh.cashSales = t.cash; sh.cardSales = t.card; sh.compCount = t.comp; sh.compValue = t.compValue; sh.orderCount = t.orders;
     sh.paidOut = paid; sh.expectedCash = exp; sh.countedCash = Number(cv); sh.difference = Number(cv) - exp;
     sh.takenOut = take; sh.leftInDrawer = Number(cv) - take;
+    sh.takeaway = t.take; sh.takeCost = t.takeCost;
     sh.note = ov.querySelector('#dayNote').value.trim();
     saveShifts(); closeDayModal(); refreshDayChip();
     try { downloadBackup('day-close'); } catch (e) { console.error(e); }
@@ -6448,6 +6473,51 @@ function makeBrandPools1() {
   localStorage.setItem(FLAG, '1');
 }
 try { makeBrandPools1(); } catch (e) { console.error(e); }
+
+
+
+// ================= TAKEAWAY ITEMS (free): straw, cup, dessert box =================
+// Anything in the stock category "Takeaway & Packaging" shows up at payment as a free item with + / - buttons.
+var takeawayCounts = {};
+function takeawayNames() { return Object.keys(ingredients).filter(function (n) { return getCategory(n) === 'Takeaway & Packaging'; }); }
+function takeawayOrderLines() {
+  return Object.keys(takeawayCounts).filter(function (n) { return takeawayCounts[n] > 0 && ingredients[n]; })
+    .map(function (n) { return { name: n, qty: takeawayCounts[n], cost: ingredients[n].costPerBase || 0 }; });
+}
+function renderTakeBox() {
+  var box = document.getElementById('takeBox'), rows = document.getElementById('takeRows');
+  if (!box || !rows) return;
+  var names = takeawayNames();
+  box.style.display = names.length ? '' : 'none';
+  rows.innerHTML = '';
+  names.forEach(function (n) {
+    var ing = ingredients[n], q = takeawayCounts[n] || 0;
+    var left = Math.round(ing.baseQty);
+    var row = document.createElement('div'); row.className = 'take-row';
+    row.innerHTML = '<span class="take-name">' + escH(n) + '<small>' + (ing.costPerBase != null ? 'Rs ' + (+ing.costPerBase.toFixed(2)) + ' each' : 'cost not set') + ' &middot; ' + left + ' left' + (left <= 0 ? ' &#9888;' : '') + '</small></span>' +
+      '<span class="take-ctl"><button type="button" class="take-minus">&minus;</button><b>' + q + '</b><button type="button" class="take-plus">+</button></span>';
+    row.querySelector('.take-minus').onclick = function () { takeawayCounts[n] = Math.max(0, (takeawayCounts[n] || 0) - 1); renderTakeBox(); };
+    row.querySelector('.take-plus').onclick = function () { takeawayCounts[n] = (takeawayCounts[n] || 0) + 1; renderTakeBox(); };
+    rows.appendChild(row);
+  });
+}
+
+// Starting items: 100 black straws bought for Rs 1,000 (Rs 10 each). Cup and dessert box are ready, add their stock and price with Restock.
+function seedTakeaway1() {
+  var FLAG = 'fineapple_seed_takeaway1';
+  if (localStorage.getItem(FLAG)) return;
+  var cat = 'Takeaway & Packaging';
+  if (!ingredients['Black Straw']) {
+    recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: 'Black Straws (pack of 100, brand not recorded)', stock: 'Black Straw', qty: 100, unit: 'pcs', total: 1000, category: '', note: 'Rs 10 each. Date taken as the day this was added.' });
+  }
+  if (ingredients['Black Straw']) { ingredients['Black Straw'].category = cat; ingredients['Black Straw'].note = '100 black straws for Rs 1,000 = Rs 10 each. Given free with takeaway orders.'; }
+  [['Takeaway Cup', 'Takeaway cup. Add the size/brand and price with Restock (Stock tab).'], ['Dessert Box', 'Takeaway dessert box. Add the size/brand and price with Restock (Stock tab).']].forEach(function (x) {
+    if (!ingredients[x[0]]) ingredients[x[0]] = { baseQty: 0, baseUnit: 'pcs', minLevel: null, costPerBase: null, category: cat, note: x[1] };
+  });
+  saveIngredients();
+  localStorage.setItem(FLAG, '1');
+}
+try { seedTakeaway1(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
