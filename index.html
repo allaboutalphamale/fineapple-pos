@@ -1445,6 +1445,18 @@ body {
         <h3>Best Sellers (Today)</h3>
         <div id="bestSellers"><p class="empty-msg">No sales yet today.</p></div>
       </div>
+      <div class="dash-panel" id="milkReportPanel">
+        <div class="dash-panel-header">
+          <h3>Profit by milk (fresh vs other milk)</h3>
+          <select id="milkReportRange" class="btn-small">
+            <option value="today">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+        <div id="milkReport"><p class="empty-msg">No milk drinks sold in this period.</p></div>
+      </div>
       <div class="dash-panel">
         <h3>Most Profitable Products</h3>
         <div id="mostProfitable"><p class="empty-msg">Add ingredient costs + recipes to see this.</p></div>
@@ -2737,6 +2749,7 @@ function renderDashboard() {
     });
   }
 
+  renderMilkReport();
   renderCalendar();
   renderWeeklyChart();
   renderMostMoving();
@@ -5695,6 +5708,53 @@ function renderMilkBox() {
     });
   });
 }
+
+// Profit by milk: for every drink that uses milk, sales and profit with fresh milk and with each other milk, for a chosen period.
+function milkCostForDrink(drink, opt) {
+  var info = calculateProductCost(drink); if (!info) return null;
+  var amt = milkLineAmount(drink); if (!amt) return null;
+  var base = effectiveCostPerBase('Milk'); if (!base) return null;
+  if (!opt) return { cost: info.cost, complete: info.complete };
+  var oc = effectiveCostPerBase(opt.ingredient); if (!oc) return { cost: info.cost, complete: false };
+  return { cost: info.cost - amt * base.cost + amt * (opt.factor || 1) * oc.cost, complete: info.complete };
+}
+function renderMilkReport() {
+  var box = document.getElementById('milkReport'), sel = document.getElementById('milkReportRange');
+  if (!box || !sel) return;
+  var opts = milkOptions(), now = new Date(), from = null, range = sel.value;
+  if (range === 'today') { from = new Date(now.getFullYear(), now.getMonth(), now.getDate()); }
+  else if (range === 'week') { from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)); }
+  else if (range === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); }
+  var rows = {};
+  getSavedOrders().forEach(function (o) {
+    if (from && new Date(o.dateTime) < from) return;
+    var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
+    (o.items || []).forEach(function (i) {
+      if (!milkLineAmount(i.name)) return;
+      var r = rows[i.name] = rows[i.name] || { price: i.price, fresh: 0, alt: {} , revFresh: 0, revAlt: {} };
+      var swapped = 0;
+      (o.milkSwaps || []).forEach(function (s) { if (s.drink === i.name) { swapped += s.qty; r.alt[s.ingredient] = (r.alt[s.ingredient] || 0) + s.qty; r.revAlt[s.ingredient] = (r.revAlt[s.ingredient] || 0) + s.qty * i.price * ratio; } });
+      var f = i.qty - swapped; r.fresh += f; r.revFresh += f * i.price * ratio;
+    });
+  });
+  var names = Object.keys(rows);
+  if (!names.length) { box.innerHTML = '<p class="empty-msg">No milk drinks sold in this period.</p>'; return; }
+  var html = '<table class="milk-report" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Drink</th><th>Milk</th><th>Sold</th><th>Profit each</th><th>Profit total</th></tr>';
+  var totF = 0, totA = 0;
+  names.forEach(function (n) {
+    var r = rows[n], cf = milkCostForDrink(n, null);
+    html += '<tr style="border-top:1px solid #0001"><td rowspan="' + (1 + opts.length) + '"><b>' + escH(n) + '</b></td><td>Fresh</td><td>' + r.fresh + '</td><td>' + (cf ? 'Rs. ' + Math.round(r.price - cf.cost) : '-') + '</td><td>' + (cf ? 'Rs. ' + Math.round(r.revFresh - r.fresh * cf.cost) : '-') + '</td></tr>';
+    if (cf) totF += r.revFresh - r.fresh * cf.cost;
+    opts.forEach(function (o) {
+      var q = r.alt[o.ingredient] || 0, ca = milkCostForDrink(n, o);
+      html += '<tr><td>' + escH(o.label) + '</td><td>' + q + '</td><td>' + (ca ? 'Rs. ' + Math.round(r.price - ca.cost) : '-') + '</td><td>' + (ca ? 'Rs. ' + Math.round((r.revAlt[o.ingredient] || 0) - q * ca.cost) : '-') + '</td></tr>';
+      if (ca) totA += (r.revAlt[o.ingredient] || 0) - q * ca.cost;
+    });
+  });
+  html += '<tr style="border-top:2px solid #0003"><td colspan="4"><b>Total profit, all milk drinks</b></td><td><b>Rs. ' + Math.round(totF + totA) + '</b></td></tr></table><p class="empty-msg" style="margin-top:6px">Profit = price minus current ingredient cost. Fresh milk total Rs. ' + Math.round(totF) + (opts.length ? ', other milk total Rs. ' + Math.round(totA) : '') + '.</p>';
+  box.innerHTML = html;
+}
+(function () { var s = document.getElementById('milkReportRange'); if (s) s.addEventListener('change', renderMilkReport); })();
 
 // ================= PRIVATE UPDATE FILES =================
 // Recipes, costs, bills and prices are NOT in this public code. Claude gives you an update file; press Restore and pick it.
