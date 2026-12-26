@@ -1445,6 +1445,19 @@ body {
         <h3>Best Sellers (Today)</h3>
         <div id="bestSellers"><p class="empty-msg">No sales yet today.</p></div>
       </div>
+      <div class="dash-panel" id="summaryPanel">
+        <div class="dash-panel-header">
+          <h3>Summary and profit split</h3>
+          <select id="summaryRange" class="btn-small">
+            <option value="lastweek">Last week (Mon to Sun)</option>
+            <option value="thisweek">This week</option>
+            <option value="lastmonth">Last month</option>
+            <option value="thismonth">This month</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+        <div id="summaryBody"><p class="empty-msg">No sales in this period.</p></div>
+      </div>
       <div class="dash-panel" id="milkReportPanel">
         <div class="dash-panel-header">
           <h3>Profit by milk (fresh vs other milk)</h3>
@@ -1517,6 +1530,10 @@ body {
   <!-- ===== EXPENSES SCREEN ===== -->
   <main class="screen expenses-layout" id="screen-expenses" style="display:none;">
     <div class="expenses-top">
+      <div class="expenses-form dash-panel" id="ownerLoanPanel">
+        <h3>Owner loan (money you put into the café)</h3>
+        <div id="ownerLoanBody"></div>
+      </div>
       <div class="expenses-form dash-panel">
         <h3>Add Expense</h3>
         <div class="menu-form">
@@ -1524,6 +1541,7 @@ body {
           <datalist id="expenseCategoryList"></datalist>
           <input type="text" id="newExpenseNote" placeholder="Note (optional, e.g. supplier name)">
           <input type="number" id="newExpenseAmount" placeholder="Amount (Rs.)">
+          <select id="newExpensePaidBy"><option value="cafe">Paid from café cash</option><option value="owner">Paid with my own money (loan to café)</option></select>
           <button id="addExpenseBtn" class="btn-checkout">Add Expense</button>
         </div>
       </div>
@@ -1674,6 +1692,7 @@ body {
           <input type="text" id="purchCategory" placeholder="Category (e.g. Glassware & cups)" list="purchCategoryList" style="display:none;">
           <datalist id="purchCategoryList"></datalist>
           <input type="number" id="purchTotal" placeholder="Total paid (Rs.)">
+          <select id="purchPaidBy"><option value="cafe">Paid from café cash</option><option value="owner">Paid with my own money (loan to café)</option></select>
           <button id="addPurchaseBtn" class="btn-checkout">Save Purchase</button>
         </div>
       </div>
@@ -2749,6 +2768,7 @@ function renderDashboard() {
     });
   }
 
+  renderSummary();
   renderMilkReport();
   renderCalendar();
   renderWeeklyChart();
@@ -3161,6 +3181,7 @@ function expensesBetween(start, end) {
 }
 
 function renderExpensesScreen() {
+  try { renderOwnerLoan(); } catch (e) { console.error(e); }
   // Category datalist
   const catList = document.getElementById('expenseCategoryList');
   catList.innerHTML = '';
@@ -3295,12 +3316,14 @@ document.getElementById('addExpenseBtn').addEventListener('click', () => {
     return;
   }
 
+  if ((document.getElementById('newExpensePaidBy') || {}).value === 'owner' && !loanStillOpen() && !confirm('The first week is over. Add this as your own money anyway?')) return;
   expenses.push({
     id: Date.now().toString(),
     date: new Date().toISOString(),
     category: category,
     note: note,
-    amount: amount
+    amount: amount,
+    paidBy: (document.getElementById('newExpensePaidBy') || {}).value === 'owner' ? 'owner' : 'cafe'
   });
   saveExpenses();
 
@@ -4195,6 +4218,7 @@ document.getElementById('addPurchaseBtn').addEventListener('click', () => {
     alert('Enter the item, the quantity and the total you paid.');
     return;
   }
+  if ((document.getElementById('purchPaidBy') || {}).value === 'owner' && !loanStillOpen() && !confirm('The first week is over. Add this as your own money anyway?')) return;
   const brandEl = document.getElementById('purchBrand');
   const brand = (kind === 'ingredient' && brandEl) ? brandEl.value.trim() : '';
   const before = kind === 'ingredient' ? priceSnapshot(item) : null;
@@ -4204,7 +4228,8 @@ document.getElementById('addPurchaseBtn').addEventListener('click', () => {
     billNo: document.getElementById('purchBillNo').value.trim(),
     kind: kind, item: item, qty: qty, unit: unit, total: total,
     category: kind === 'asset' ? (document.getElementById('purchCategory').value.trim() || 'Other') : '',
-    note: ''
+    note: '',
+    paidBy: (document.getElementById('purchPaidBy') || {}).value === 'owner' ? 'owner' : 'cafe'
   };
   if (brand && brand !== item) { entry.item = brand; entry.stock = item; }
   const res = recordPurchase(entry);
@@ -5755,6 +5780,103 @@ function renderMilkReport() {
   box.innerHTML = html;
 }
 (function () { var s = document.getElementById('milkReportRange'); if (s) s.addEventListener('change', renderMilkReport); })();
+
+// ================= OWNER LOAN =================
+// Money the owner puts in from his own pocket (bills marked "paid with my own money") is a loan to the café. Repayments are recorded here.
+function ownerLoanSettings() {
+  var s = safeJSONParse(localStorage.getItem('fineapple_loan_settings'), null);
+  return (s && typeof s === 'object') ? s : { until: '' };
+}
+function loanStillOpen() { var u = ownerLoanSettings().until; return !u || todayStr() <= u; }
+function ownerLoanTotals() {
+  var inn = 0;
+  purchases.forEach(function (p) { if (p.paidBy === 'owner') inn += Number(p.total) || 0; });
+  expenses.forEach(function (e) { if (e.paidBy === 'owner') inn += Number(e.amount) || 0; });
+  var reps = safeJSONParse(localStorage.getItem('fineapple_loan_repayments'), []);
+  if (!Array.isArray(reps)) reps = [];
+  var out = reps.reduce(function (s, r) { return s + (Number(r.amount) || 0); }, 0);
+  return { inn: inn, out: out, balance: inn - out, reps: reps };
+}
+function renderOwnerLoan() {
+  var el = document.getElementById('ownerLoanBody'); if (!el) return;
+  var t = ownerLoanTotals(), s = ownerLoanSettings();
+  el.innerHTML = '<div class="bestseller-row"><span>You put in</span><span>Rs. ' + Math.round(t.inn) + '</span></div>' +
+    '<div class="bestseller-row"><span>Paid back to you</span><span>Rs. ' + Math.round(t.out) + '</span></div>' +
+    '<div class="bestseller-row"><span><b>The café still owes you</b></span><span><b>Rs. ' + Math.round(t.balance) + '</b></span></div>' +
+    '<div class="menu-form" style="margin-top:8px"><input type="number" id="loanRepayAmt" placeholder="Repay you (Rs.)"><input type="text" id="loanRepayNote" placeholder="Note (optional)"><button id="loanRepayBtn" class="btn-checkout">Record repayment</button>' +
+    '<label style="font-size:13px">Your own money counts as a loan until: <input type="date" id="loanUntil" value="' + escH(s.until || '') + '"></label></div>';
+  document.getElementById('loanRepayBtn').onclick = function () {
+    var amt = Number(document.getElementById('loanRepayAmt').value);
+    if (!(amt > 0)) { alert('Enter the amount you are paying back.'); return; }
+    var reps = ownerLoanTotals().reps; reps.push({ date: todayStr(), amount: amt, note: document.getElementById('loanRepayNote').value.trim() });
+    localStorage.setItem('fineapple_loan_repayments', JSON.stringify(reps)); renderOwnerLoan();
+  };
+  document.getElementById('loanUntil').onchange = function () { localStorage.setItem('fineapple_loan_settings', JSON.stringify({ until: this.value })); };
+}
+
+// ================= SUMMARY AND PROFIT SPLIT =================
+function profitSplitSettings() {
+  var s = safeJSONParse(localStorage.getItem('fineapple_profit_split'), null);
+  return (s && typeof s === 'object') ? s : null;
+}
+function summaryRangeDates(range) {
+  var n = new Date(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), mon = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - ((d0.getDay() + 6) % 7));
+  if (range === 'thisweek') return [mon, null];
+  if (range === 'lastweek') return [new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 7), mon];
+  if (range === 'thismonth') return [new Date(n.getFullYear(), n.getMonth(), 1), null];
+  if (range === 'lastmonth') return [new Date(n.getFullYear(), n.getMonth() - 1, 1), new Date(n.getFullYear(), n.getMonth(), 1)];
+  return [null, null];
+}
+function renderSummary() {
+  var box = document.getElementById('summaryBody'), sel = document.getElementById('summaryRange');
+  if (!box || !sel) return;
+  if (!sel.dataset.init) { sel.value = (new Date().getDay() === 1) ? 'lastweek' : 'thisweek'; sel.dataset.init = '1'; sel.addEventListener('change', renderSummary); }
+  var r = summaryRangeDates(sel.value), from = r[0], to = r[1];
+  var inR = function (iso) { var d = new Date(iso); return (!from || d >= from) && (!to || d < to); };
+  var orders = getSavedOrders().filter(function (o) { return inR(o.dateTime); });
+  if (!orders.length) { box.innerHTML = '<p class="empty-msg">No sales in this period.</p>'; return; }
+  var revenue = 0, cogs = 0, unpriced = 0, hours = {}, days = {}, qtyBy = {}, profBy = {}, opts = milkOptions();
+  var dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  orders.forEach(function (o) {
+    var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
+    var d = new Date(o.dateTime), h = d.getHours(), wd = dn[d.getDay()], orev = 0;
+    (o.items || []).forEach(function (i) {
+      var rev = i.price * i.qty * ratio, swapped = 0, cost = 0, info = calculateProductCost(i.name);
+      (o.milkSwaps || []).forEach(function (s) { if (s.drink === i.name) { swapped += s.qty; var op = opts.find(function (x) { return x.ingredient === s.ingredient; }), m = milkCostForDrink(i.name, op); if (m) cost += s.qty * m.cost; } });
+      if (info) cost += (i.qty - swapped) * info.cost; else unpriced += i.qty;
+      revenue += rev; orev += rev; cogs += cost;
+      qtyBy[i.name] = (qtyBy[i.name] || 0) + i.qty; profBy[i.name] = (profBy[i.name] || 0) + rev - cost;
+    });
+    hours[h] = (hours[h] || 0) + orev; days[wd] = (days[wd] || 0) + orev;
+  });
+  var running = 0, setup = 0;
+  expenses.forEach(function (e) { if (inR(e.date)) { if (/equipment/i.test(e.category || '')) setup += e.amount; else running += e.amount; } });
+  var gross = revenue - cogs, net = gross - running;
+  var top = function (obj, n, fmt) { return Object.entries(obj).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n).map(function (x) { return escH(x[0]) + ' (' + fmt(x[1]) + ')'; }).join(', ') || '-'; };
+  var low = Object.entries(hours).sort(function (a, b) { return a[1] - b[1]; }).slice(0, 3).map(function (x) { return x[0] + ':00'; }).join(', ');
+  var fmtH = function (v) { return 'Rs. ' + Math.round(v); };
+  var row = function (a, b, bold) { return '<div class="bestseller-row"><span>' + (bold ? '<b>' + a + '</b>' : a) + '</span><span>' + (bold ? '<b>' + b + '</b>' : b) + '</span></div>'; };
+  var html = row('Sales (' + orders.length + ' orders)', fmtH(revenue)) + row('Cost of what you sold (ingredients)', '- ' + fmtH(cogs)) + row('Profit on drinks', fmtH(gross), true) +
+    row('Running costs (electricity, water, other expenses)', '- ' + fmtH(running)) + row('Net profit', fmtH(net), true) +
+    (setup ? '<p class="empty-msg">Set-up spending (equipment) of ' + fmtH(setup) + ' is not counted here.</p>' : '') +
+    (unpriced ? '<p class="empty-msg">' + unpriced + ' drinks sold have no recipe, so their cost is counted as 0.</p>' : '');
+  var sp = profitSplitSettings(), sug = !sp, p = sp || { future: 50, loan: 20, you: 15, family: 15 };
+  html += '<h4 style="margin:10px 0 4px">Profit split' + (sug ? ' (suggested, set your own and press Save)' : '') + '</h4><div class="menu-form" style="display:flex;gap:6px;flex-wrap:wrap">' +
+    ['future:Café future', 'loan:Loan to you', 'you:You', 'family:Family'].map(function (k) { var kk = k.split(':'); return '<label style="font-size:12px">' + kk[1] + ' %<br><input type="number" id="split_' + kk[0] + '" value="' + p[kk[0]] + '" style="width:70px"></label>'; }).join('') +
+    '<button id="splitSaveBtn" class="btn-small">Save</button></div>';
+  if (net > 0) html += ['future:Café future', 'loan:Loan to you', 'you:You', 'family:Family'].map(function (k) { var kk = k.split(':'); return row(kk[1] + ' (' + p[kk[0]] + '%)', fmtH(net * p[kk[0]] / 100)); }).join('');
+  else html += '<p class="empty-msg">No net profit in this period, so nothing to split.</p>';
+  var lt = ownerLoanTotals(); if (lt.balance > 0) html += '<p class="empty-msg">The café still owes you Rs. ' + Math.round(lt.balance) + ' from the loan.</p>';
+  html += '<h4 style="margin:10px 0 4px">When people come</h4>' + row('Busiest hours (sales)', top(hours, 3, fmtH).replace(/^(\d+)/, '$1').replace(/(\d+) \(/g, '$1:00 (')) + row('Quietest hours', low) + row('Busiest days', top(days, 3, fmtH)) +
+    '<h4 style="margin:10px 0 4px">What sells</h4>' + row('Most sold', top(qtyBy, 5, function (v) { return v + ' sold'; })) + row('Most profit', top(profBy, 5, fmtH));
+  box.innerHTML = html;
+  var sb = document.getElementById('splitSaveBtn');
+  if (sb) sb.onclick = function () {
+    var v = { future: +document.getElementById('split_future').value, loan: +document.getElementById('split_loan').value, you: +document.getElementById('split_you').value, family: +document.getElementById('split_family').value };
+    if (Math.round(v.future + v.loan + v.you + v.family) !== 100) { alert('The four percentages must add up to 100.'); return; }
+    localStorage.setItem('fineapple_profit_split', JSON.stringify(v)); renderSummary();
+  };
+}
 
 // ================= PRIVATE UPDATE FILES =================
 // Recipes, costs, bills and prices are NOT in this public code. Claude gives you an update file; press Restore and pick it.
