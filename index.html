@@ -2873,7 +2873,7 @@ function deductStockForOrder(order) {
     const amt = milkLineAmount(s.drink);
     if (!amt || !ingredients[s.ingredient]) return;
     if (ingredients['Milk']) ingredients['Milk'].baseQty += amt * s.qty;
-    ingredients[s.ingredient].baseQty -= amt * s.qty;
+    ingredients[s.ingredient].baseQty -= amt * s.qty * (s.factor || 1);
     changed = true;
   });
   if (changed) saveIngredients();
@@ -5669,7 +5669,7 @@ function milkSwapLines() {
   Object.keys(milkSwapCounts).forEach(function (k) {
     var q = milkSwapCounts[k]; if (!(q > 0)) return;
     var p = k.split('||'), o = milkOptions().find(function (x) { return x.ingredient === p[1]; });
-    if (o && milkLineAmount(p[0])) out.push({ drink: p[0], ingredient: o.ingredient, label: o.label, qty: q });
+    if (o && milkLineAmount(p[0])) out.push({ drink: p[0], ingredient: o.ingredient, label: o.label, qty: q, factor: o.factor || 1 });
   });
   return out;
 }
