@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fineapple POS</title>
-<style>:root {
+<style>
+:root {
   --teal: #0F3D3E;
   --sand: #FDF4ED;
   --orange: #F26A4B;
@@ -1227,6 +1228,7 @@ body {
 .take-ctl{display:flex;align-items:center;gap:10px}
 .take-ctl button{width:34px;height:34px;border-radius:50%;border:none;background:#0F3D3E;color:#fff;font-size:20px;line-height:1;cursor:pointer}
 .take-ctl b{min-width:20px;text-align:center}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1344,6 +1346,10 @@ body {
         <textarea id="discDesc" rows="2" placeholder="Why is the discount given? e.g. Regular, comes every day"></textarea>
         <div class="disc-sum" id="discSum"></div>
         <button class="disc-remove" id="discRemove" type="button">Remove discount</button>
+      </div>
+      <div class="take-box" id="milkBox" style="display:none;">
+        <div class="comp-lbl">Milk choice (free, not charged). Drinks use fresh milk unless you add one here.</div>
+        <div id="milkRows"></div>
       </div>
       <div class="take-box" id="takeBox" style="display:none;">
         <div class="comp-lbl">Takeaway items (free, not charged)</div>
@@ -1636,7 +1642,7 @@ body {
         <h3>Add a Purchase</h3>
         <div class="menu-form">
           <input type="date" id="purchDate">
-          <input type="text" id="purchSupplier" placeholder="Supplier (e.g. Seafair)">
+          <input type="text" id="purchSupplier" placeholder="Supplier name">
           <input type="text" id="purchBillNo" placeholder="Bill number (optional)">
           <select id="purchKind">
             <option value="ingredient">Ingredient or drink (adds to Stock)</option>
@@ -1689,7 +1695,8 @@ body {
     </div>
   </div>
 
-  <script>// If the chart library can't load (no internet), keep everything else working.
+  <script>
+// If the chart library can't load (no internet), keep everything else working.
 if (typeof Chart === 'undefined') { window.Chart = function () { this.destroy = function () {}; this.update = function () {}; }; }
 
 // ===== FINEAPPLE POS =====
@@ -2320,6 +2327,7 @@ function openPaymentOverlay() {
   if (cart.length === 0) return;
   resetDiscountUi();
   takeawayCounts = {}; renderTakeBox();
+  milkSwapCounts = {}; renderMilkBox();
   refreshPaymentTotal();
   renderPayment();
   renderCashTender();
@@ -2387,6 +2395,9 @@ document.getElementById('checkoutBtn').addEventListener('click', () => {
   }
   var tk = takeawayOrderLines();
   if (tk.length) { order.takeaway = tk; order.takeCost = tk.reduce(function (a, t) { return a + t.qty * (t.cost || 0); }, 0); }
+  var mk = milkSwapLines();
+  if (mk.length) order.milkSwaps = mk;
+  milkSwapCounts = {};
   takeawayCounts = {};
   saveOrderRecord(order);
   deductStockForOrder(order);
@@ -2447,6 +2458,7 @@ function showReceipt(order) {
   `).join('');
 
   const takeHtml = (order.takeaway && order.takeaway.length) ? '<div class="r-line" style="font-size:12px;color:#555;"><span>Takeaway (free): ' + order.takeaway.map(t => t.qty + ' × ' + escH(t.name)).join(', ') + '</span></div>' : '';
+  const milkHtml = (order.milkSwaps && order.milkSwaps.length) ? '<div class="r-line" style="font-size:12px;color:#555;"><span>Milk (free): ' + order.milkSwaps.map(s => s.qty + ' × ' + escH(s.drink) + ' with ' + escH(s.label)).join(', ') + '</span></div>' : '';
   let cashHtml = '';
   if (order.cash) {
     const notesLine = Object.entries(order.cash.notes)
@@ -2473,6 +2485,7 @@ function showReceipt(order) {
     <div class="r-line"><strong>Order #${order.orderNumber}</strong></div>
     <hr>
     ${itemsHtml}
+    ${milkHtml}
     ${takeHtml}
     <hr>
     ${order.discount ? `<div class="r-line"><span>Subtotal</span><span>Rs. ${order.subtotal}</span></div><div class="r-line" style="color:#C4523A;"><span>Discount${order.discount.type === 'pct' ? ' (' + order.discount.value + '%)' : ''}</span><span>- Rs. ${order.discount.amount}</span></div><div style="font-size:12px;color:#555;margin:2px 0 6px;"><b>Reason:</b> ${order.discount.reason}<br><b>Situation:</b> ${String(order.discount.description).replace(/</g, '&lt;')}</div>` : ''}
@@ -2855,6 +2868,14 @@ function deductStockForOrder(order) {
     });
   });
   (order.takeaway || []).forEach(t => { if (ingredients[t.name]) { ingredients[t.name].baseQty -= t.qty; changed = true; } });
+  // Milk choice: the drink was made with another milk, so give the fresh milk back and take the chosen milk instead (free, no price change)
+  (order.milkSwaps || []).forEach(s => {
+    const amt = milkLineAmount(s.drink);
+    if (!amt || !ingredients[s.ingredient]) return;
+    if (ingredients['Milk']) ingredients['Milk'].baseQty += amt * s.qty;
+    ingredients[s.ingredient].baseQty -= amt * s.qty;
+    changed = true;
+  });
   if (changed) saveIngredients();
 }
 
@@ -5629,6 +5650,52 @@ function renderTakeBox() {
 
 
 
+// ================= MILK CHOICE (free) =================
+// Coffee and matcha drinks use fresh milk ("Milk" in the recipe). At payment you can say how many drinks were made with another milk
+// (for example coconut milk). Nothing is charged; only the stock changes. The list of other milks comes from the key fineapple_milk_options.
+var milkSwapCounts = {};
+function milkOptions() {
+  var list = safeJSONParse(localStorage.getItem('fineapple_milk_options'), []);
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (o) { return o && o.ingredient && o.label && ingredients[o.ingredient]; });
+}
+function milkLineAmount(drink) {
+  var r = recipes[drink]; if (!r) return 0;
+  var l = r.find(function (x) { return x.ingredient === 'Milk'; });
+  return l ? l.amount : 0;
+}
+function milkSwapLines() {
+  var out = [];
+  Object.keys(milkSwapCounts).forEach(function (k) {
+    var q = milkSwapCounts[k]; if (!(q > 0)) return;
+    var p = k.split('||'), o = milkOptions().find(function (x) { return x.ingredient === p[1]; });
+    if (o && milkLineAmount(p[0])) out.push({ drink: p[0], ingredient: o.ingredient, label: o.label, qty: q });
+  });
+  return out;
+}
+function renderMilkBox() {
+  var box = document.getElementById('milkBox'), rows = document.getElementById('milkRows');
+  if (!box || !rows) return;
+  var opts = milkOptions();
+  var drinks = cart.filter(function (c) { return milkLineAmount(c.name) > 0; });
+  box.style.display = (opts.length && drinks.length) ? '' : 'none';
+  rows.innerHTML = '';
+  if (!opts.length) return;
+  drinks.forEach(function (c) {
+    opts.forEach(function (o) {
+      var k = c.name + '||' + o.ingredient, q = milkSwapCounts[k] || 0;
+      var others = opts.reduce(function (s, x) { return x === o ? s : s + (milkSwapCounts[c.name + '||' + x.ingredient] || 0); }, 0);
+      var maxQ = c.qty - others;
+      var row = document.createElement('div'); row.className = 'take-row';
+      row.innerHTML = '<span class="take-name">' + escH(c.name) + ' &times; ' + c.qty + '<small>with ' + escH(o.label) + ' (' + Math.round(ingredients[o.ingredient].baseQty) + ' ml left)</small></span>' +
+        '<span class="take-ctl"><button type="button" class="take-minus">&minus;</button><b>' + q + '</b><button type="button" class="take-plus">+</button></span>';
+      row.querySelector('.take-minus').onclick = function () { milkSwapCounts[k] = Math.max(0, q - 1); renderMilkBox(); };
+      row.querySelector('.take-plus').onclick = function () { milkSwapCounts[k] = Math.min(maxQ, q + 1); renderMilkBox(); };
+      rows.appendChild(row);
+    });
+  });
+}
+
 // ================= PRIVATE UPDATE FILES =================
 // Recipes, costs, bills and prices are NOT in this public code. Claude gives you an update file; press Restore and pick it.
 // It is applied once in this browser only, and a copy is kept in your backups.
@@ -5651,6 +5718,7 @@ function applyUpdateFile(code) {
   alert('Update ' + id + ' applied. The app will reload now.');
   location.reload();
 }
+
 </script>
 </body>
 </html>
