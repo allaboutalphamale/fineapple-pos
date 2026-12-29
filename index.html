@@ -1482,6 +1482,10 @@ body {
         </div>
         <div id="categoryRevenue"><p class="empty-msg">No sales in this period.</p></div>
       </div>
+      <div class="dash-panel" id="readyMadePanel">
+        <h3>Bought-in items: am I in profit yet?</h3>
+        <div id="readyMade"><p class="empty-msg">No ready-made items yet.</p></div>
+      </div>
       <div class="dash-panel">
         <h3>Most Profitable Products</h3>
         <div id="mostProfitable"><p class="empty-msg">Add ingredient costs + recipes to see this.</p></div>
@@ -2790,6 +2794,7 @@ function renderDashboard() {
   renderSummary();
   renderMilkReport();
   try { renderCategoryRevenue(); } catch (e) { console.error(e); }
+  try { renderReadyMade(); } catch (e) { console.error(e); }
   renderCalendar();
   renderWeeklyChart();
   renderMostMoving();
@@ -5788,6 +5793,31 @@ function milkCostForDrink(drink, opt) {
   var oc = effectiveCostPerBase(opt.ingredient); if (!oc) return { cost: info.cost, complete: false };
   return { cost: info.cost - amt * base.cost + amt * (opt.factor || 1) * oc.cost, complete: info.complete };
 }
+// Items you buy ready-made and sell as they are (cake slices, banana bread): are you in profit yet?
+function renderReadyMade() {
+  var box = document.getElementById('readyMade'); if (!box) return;
+  var items = [];
+  Object.keys(menu).forEach(function (c) { menu[c].forEach(function (it) {
+    var rec = recipes[it.name];
+    if (!rec || rec.length !== 1 || rec[0].amount !== 1 || !ingredients[rec[0].ingredient]) return;
+    var ing = rec[0].ingredient, bought = 0, spent = 0;
+    purchases.forEach(function (p) { if ((p.stock || p.item) === ing && p.kind === 'ingredient' || p.item === ing) { bought += Number(p.qty) || 0; spent += Number(p.total) || 0; } });
+    if (bought > 0) items.push({ name: it.name, price: it.price, ing: ing, bought: bought, spent: spent });
+  }); });
+  if (!items.length) { box.innerHTML = '<p class="empty-msg">No ready-made items yet.</p>'; return; }
+  var sold = {}, rev = {};
+  getSavedOrders().forEach(function (o) {
+    var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
+    (o.items || []).forEach(function (i) { sold[i.name] = (sold[i.name] || 0) + i.qty; rev[i.name] = (rev[i.name] || 0) + i.price * i.qty * ratio; });
+  });
+  var f = function (v) { return 'Rs. ' + Math.round(v); };
+  box.innerHTML = items.map(function (x) {
+    var s = sold[x.name] || 0, r = rev[x.name] || 0, net = r - x.spent, left = ingredients[x.ing].baseQty, each = x.spent / x.bought;
+    var msg = net >= 0 ? '<span style="color:var(--leaf)"><b>In profit by ' + f(net) + '</b></span>' : '<span style="color:#C4523A"><b>Not in profit yet: sell ' + Math.ceil(-net / x.price) + ' more to cover what you paid</b></span>';
+    return '<div class="bestseller-row"><span><b>' + escH(x.name) + '</b><br><span class="h-time">Bought ' + x.bought + ' for ' + f(x.spent) + ' (' + f(each) + ' each), sells ' + f(x.price) + ', profit ' + f(x.price - each) + ' per slice</span><br><span class="h-time">Sold ' + s + ' (' + f(r) + ') · ' + Math.round(left) + ' left' + (left > 0 ? ', worth ' + f(left * (x.price - each)) + ' more profit' : '') + '</span></span><span style="text-align:right">' + msg + '</span></div>';
+  }).join('');
+}
+
 function renderCategoryRevenue() {
   var box = document.getElementById('categoryRevenue'), sel = document.getElementById('categoryRevenueRange');
   if (!box || !sel) return;
