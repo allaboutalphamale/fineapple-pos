@@ -1610,7 +1610,7 @@ body {
           <datalist id="expenseCategoryList"></datalist>
           <input type="text" id="newExpenseNote" placeholder="Note (optional, e.g. supplier name)">
           <input type="number" id="newExpenseAmount" placeholder="Amount (Rs.)">
-          <select id="newExpensePaidBy"><option value="cafe">Paid from café cash</option><option value="owner">Paid with my own money (loan to café)</option></select>
+          <select id="newExpensePaidBy"><option value="cafe">Paid from café cash (drawer)</option><option value="card">Paid by card</option><option value="owner">Paid with my own money (loan to café)</option></select>
           <button id="addExpenseBtn" class="btn-checkout">Add Expense</button>
         </div>
       </div>
@@ -1645,6 +1645,11 @@ body {
         <h3>Expense Breakdown (This Month)</h3>
         <canvas id="expenseChart" height="180"></canvas>
       </div>
+    </div>
+
+    <div class="dash-panel" style="margin-top:16px;">
+      <h3>Bills and stock bought <span style="font-weight:400;font-size:12px;color:#777">(counted in This Week above)</span></h3>
+      <div id="expenseBills"></div>
     </div>
 
     <div class="dash-panel" style="margin-top:16px;">
@@ -1768,7 +1773,7 @@ body {
           <input type="text" id="purchCategory" placeholder="Category (e.g. Glassware & cups)" list="purchCategoryList" style="display:none;">
           <datalist id="purchCategoryList"></datalist>
           <input type="number" id="purchTotal" placeholder="Total paid (Rs.)">
-          <select id="purchPaidBy"><option value="cafe">Paid from café cash</option><option value="owner">Paid with my own money (loan to café)</option></select>
+          <select id="purchPaidBy"><option value="cafe">Paid from café cash (drawer)</option><option value="card">Paid by card</option><option value="owner">Paid with my own money (loan to café)</option></select>
           <button id="addPurchaseBtn" class="btn-checkout">Save Purchase</button>
         </div>
       </div>
@@ -3293,6 +3298,9 @@ function revenueBetween(start, end) {
     .filter(o => { const t = new Date(o.dateTime); return t >= start && t < end; })
     .reduce((sum, o) => sum + (o.revenue != null ? o.revenue : o.total), 0);
 }
+// Where the money came from: 'drawer' (café cash), 'card', or 'owner' (your own money)
+function payFromOf(v) { return v === 'owner' ? 'owner' : (v === 'card' ? 'card' : 'drawer'); }
+function localDay(d) { d = new Date(d); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function expensesBetween(start, end) {
   return spentParts(start, end).total;
 }
@@ -3303,6 +3311,20 @@ function spentParts(start, end) {
   expenses.forEach(e => { if (inR(e.date)) other += Number(e.amount) || 0; });
   purchases.forEach(p => { if (inR(p.date)) { if (p.kind === 'asset') equip += Number(p.total) || 0; else stock += Number(p.total) || 0; } });
   return { other, stock, equip, total: other + stock + equip };
+}
+
+function renderExpenseBills() {
+  const el = document.getElementById('expenseBills'); if (!el) return;
+  const groups = {};
+  purchases.forEach(p => {
+    const key = [p.date, p.supplier, p.billNo].join('|');
+    const g = groups[key] = groups[key] || { date: p.date || '', supplier: p.supplier || 'No supplier', billNo: p.billNo, total: 0, n: 0, payFrom: p.payFrom, paidBy: p.paidBy };
+    g.total += Number(p.total) || 0; g.n++;
+  });
+  const list = Object.values(groups).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
+  if (!list.length) { el.innerHTML = '<p class="empty-msg">No bills recorded yet.</p>'; return; }
+  const tag = g => g.paidBy === 'owner' ? 'my own money' : (g.payFrom === 'card' ? 'card' : (g.payFrom === 'drawer' ? 'cash drawer' : 'not marked'));
+  el.innerHTML = list.map(g => `<div class="expense-row"><span><span class="e-cat">${escH(g.supplier)}</span> — ${g.date}${g.billNo ? ' · bill ' + escH(g.billNo) : ''}<br><span class="e-note">${g.n} item${g.n > 1 ? 's' : ''} · ${tag(g)}</span></span><span><span class="e-amount">Rs. ${Math.round(g.total).toLocaleString()}</span></span></div>`).join('');
 }
 
 function renderExpensesScreen() {
@@ -3346,6 +3368,7 @@ function renderExpensesScreen() {
     if (pcd) pcd.textContent = 'Sales Rs ' + Math.round(rev) + ' - ingredients of what you sold Rs ' + Math.round(cogs) + ' - other expenses Rs ' + Math.round(run);
   }
 
+  try { renderExpenseBills(); } catch (e) { console.error(e); }
   // History (newest first)
   const histEl = document.getElementById('expenseHistory');
   histEl.innerHTML = '';
@@ -3467,7 +3490,8 @@ document.getElementById('addExpenseBtn').addEventListener('click', () => {
     category: category,
     note: note,
     amount: amount,
-    paidBy: (document.getElementById('newExpensePaidBy') || {}).value === 'owner' ? 'owner' : 'cafe'
+    paidBy: (document.getElementById('newExpensePaidBy') || {}).value === 'owner' ? 'owner' : 'cafe',
+    payFrom: payFromOf((document.getElementById('newExpensePaidBy') || {}).value)
   });
   saveExpenses();
 
@@ -4373,7 +4397,8 @@ document.getElementById('addPurchaseBtn').addEventListener('click', () => {
     kind: kind, item: item, qty: qty, unit: unit, total: total,
     category: kind === 'asset' ? (document.getElementById('purchCategory').value.trim() || 'Other') : '',
     note: '',
-    paidBy: (document.getElementById('purchPaidBy') || {}).value === 'owner' ? 'owner' : 'cafe'
+    paidBy: (document.getElementById('purchPaidBy') || {}).value === 'owner' ? 'owner' : 'cafe',
+    payFrom: payFromOf((document.getElementById('purchPaidBy') || {}).value)
   };
   if (brand && brand !== item) { entry.item = brand; entry.stock = item; }
   const res = recordPurchase(entry);
@@ -5105,7 +5130,12 @@ function shiftTotals(sh, endIso) {
   });
   expenses.forEach(function (e) {
     var ts = new Date(e.date).getTime();
-    if (ts >= start && ts <= end) t.expenses += e.amount;
+    if (ts >= start && ts <= end && e.paidBy !== 'owner' && e.payFrom !== 'card') t.expenses += e.amount;
+  });
+  // bills paid out of the drawer (bills only carry a date, so every bill dated on a day this shift covers is counted)
+  var d0 = localDay(start), d1 = localDay(end);
+  purchases.forEach(function (p) {
+    if (p.payFrom === 'drawer' && p.paidBy !== 'owner' && p.date >= d0 && p.date <= d1) t.expenses += Number(p.total) || 0;
   });
   return t;
 }
