@@ -1470,6 +1470,18 @@ body {
         </div>
         <div id="milkReport"><p class="empty-msg">No milk drinks sold in this period.</p></div>
       </div>
+      <div class="dash-panel" id="categoryRevenuePanel">
+        <div class="dash-panel-header">
+          <h3>Revenue by category (desserts, coffee, cocktails...)</h3>
+          <select id="categoryRevenueRange" class="btn-small">
+            <option value="today">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+        <div id="categoryRevenue"><p class="empty-msg">No sales in this period.</p></div>
+      </div>
       <div class="dash-panel">
         <h3>Most Profitable Products</h3>
         <div id="mostProfitable"><p class="empty-msg">Add ingredient costs + recipes to see this.</p></div>
@@ -1553,10 +1565,17 @@ body {
       <div class="dash-card">
         <span class="dash-label">This Week: Expenses</span>
         <span class="dash-value" id="weekExpenses">Rs. 0</span>
+        <span class="dash-label" id="weekExpensesBreakdown" style="font-size:11px"></span>
       </div>
       <div class="dash-card">
         <span class="dash-label">This Week: Profit</span>
         <span class="dash-value" id="weekProfit">Rs. 0</span>
+        <span class="dash-label" style="font-size:11px">Sales minus everything you paid for this week</span>
+      </div>
+      <div class="dash-card">
+        <span class="dash-label">This Week: Profit after ingredient cost</span>
+        <span class="dash-value" id="weekProfitCost">Rs. 0</span>
+        <span class="dash-label" id="weekProfitCostNote" style="font-size:11px"></span>
       </div>
     </div>
 
@@ -2770,6 +2789,7 @@ function renderDashboard() {
 
   renderSummary();
   renderMilkReport();
+  try { renderCategoryRevenue(); } catch (e) { console.error(e); }
   renderCalendar();
   renderWeeklyChart();
   renderMostMoving();
@@ -3175,9 +3195,15 @@ function revenueBetween(start, end) {
     .reduce((sum, o) => sum + (o.revenue != null ? o.revenue : o.total), 0);
 }
 function expensesBetween(start, end) {
-  return expenses
-    .filter(e => { const t = new Date(e.date); return t >= start && t < end; })
-    .reduce((sum, e) => sum + e.amount, 0);
+  return spentParts(start, end).total;
+}
+// Everything you paid for in a period: Expenses tab entries plus every bill (stock, equipment, tools, packaging).
+function spentParts(start, end) {
+  const inR = d => { const t = new Date(d); return t >= start && t < end; };
+  let other = 0, stock = 0, equip = 0;
+  expenses.forEach(e => { if (inR(e.date)) other += Number(e.amount) || 0; });
+  purchases.forEach(p => { if (inR(p.date)) { if (p.kind === 'asset') equip += Number(p.total) || 0; else stock += Number(p.total) || 0; } });
+  return { other, stock, equip, total: other + stock + equip };
 }
 
 function renderExpensesScreen() {
@@ -3196,13 +3222,30 @@ function renderExpensesScreen() {
   const weekStart = startOfWeek(now);
   const weekEnd = new Date(weekStart); weekEnd.setDate(weekEnd.getDate() + 7);
   const wRevenue = revenueBetween(weekStart, weekEnd);
-  const wExpenses = expensesBetween(weekStart, weekEnd);
-  document.getElementById('weekRevenue').textContent = 'Rs. ' + wRevenue;
+  const sp = spentParts(weekStart, weekEnd);
+  const wExpenses = Math.round(sp.total);
+  document.getElementById('weekRevenue').textContent = 'Rs. ' + Math.round(wRevenue);
   document.getElementById('weekExpenses').textContent = 'Rs. ' + wExpenses;
-  const wProfit = wRevenue - wExpenses;
+  const bd = document.getElementById('weekExpensesBreakdown');
+  if (bd) bd.textContent = 'Stock bills Rs ' + Math.round(sp.stock) + ' · Equipment and tools Rs ' + Math.round(sp.equip) + ' · Other expenses Rs ' + Math.round(sp.other);
+  const wProfit = Math.round(wRevenue - sp.total);
   const profitEl = document.getElementById('weekProfit');
   profitEl.textContent = 'Rs. ' + wProfit;
   profitEl.style.color = wProfit >= 0 ? 'var(--leaf)' : '#C4523A';
+  // Profit counting only the ingredients of what was sold, and running costs (no stock stocking-up, no equipment)
+  const pc = document.getElementById('weekProfitCost');
+  if (pc) {
+    let cogs = 0;
+    getSavedOrders().forEach(o => {
+      const t = new Date(o.dateTime); if (!(t >= weekStart && t < weekEnd)) return;
+      (o.items || []).forEach(i => { const info = calculateProductCost(i.name); if (info) cogs += i.qty * (info.cost + (otherCosts[i.name] || 0)); });
+    });
+    const rev = wRevenue, run = sp.other;
+    const v = Math.round(rev - cogs - run);
+    pc.textContent = 'Rs. ' + v; pc.style.color = v >= 0 ? 'var(--leaf)' : '#C4523A';
+    const pcd = document.getElementById('weekProfitCostNote');
+    if (pcd) pcd.textContent = 'Sales Rs ' + Math.round(rev) + ' - ingredients of what you sold Rs ' + Math.round(cogs) + ' - other expenses Rs ' + Math.round(run);
+  }
 
   // History (newest first)
   const histEl = document.getElementById('expenseHistory');
@@ -3278,6 +3321,8 @@ function renderExpenseBreakdownChart() {
   const totals = {};
   expenses.filter(e => { const t = new Date(e.date); return t >= monthStart && t < monthEnd; })
     .forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.amount; });
+  purchases.filter(p => { const t = new Date(p.date); return t >= monthStart && t < monthEnd; })
+    .forEach(p => { const k = p.kind === 'asset' ? 'Bills: equipment and tools' : 'Bills: stock'; totals[k] = (totals[k] || 0) + (Number(p.total) || 0); });
 
   const labels = Object.keys(totals);
   const data = Object.values(totals);
@@ -5743,6 +5788,37 @@ function milkCostForDrink(drink, opt) {
   var oc = effectiveCostPerBase(opt.ingredient); if (!oc) return { cost: info.cost, complete: false };
   return { cost: info.cost - amt * base.cost + amt * (opt.factor || 1) * oc.cost, complete: info.complete };
 }
+function renderCategoryRevenue() {
+  var box = document.getElementById('categoryRevenue'), sel = document.getElementById('categoryRevenueRange');
+  if (!box || !sel) return;
+  var now = new Date(), from = null, range = sel.value;
+  if (range === 'today') from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  else if (range === 'week') from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  else if (range === 'month') from = new Date(now.getFullYear(), now.getMonth(), 1);
+  var catOf = {};
+  Object.keys(menu).forEach(function (c) { menu[c].forEach(function (it) { catOf[it.name] = c; }); });
+  var rows = {}, total = 0;
+  getSavedOrders().forEach(function (o) {
+    if (from && new Date(o.dateTime) < from) return;
+    var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
+    (o.items || []).forEach(function (i) {
+      var c = catOf[i.name] || 'Other / removed items', r = rows[c] = rows[c] || { qty: 0, rev: 0, cost: 0, items: {} };
+      var rev = i.price * i.qty * ratio, info = calculateProductCost(i.name);
+      r.qty += i.qty; r.rev += rev; if (info) r.cost += i.qty * (info.cost + (otherCosts[i.name] || 0)); total += rev;
+      var it = r.items[i.name] = r.items[i.name] || { qty: 0, rev: 0 }; it.qty += i.qty; it.rev += rev;
+    });
+  });
+  var keys = Object.keys(rows).sort(function (a, b) { return rows[b].rev - rows[a].rev; });
+  if (!keys.length) { box.innerHTML = '<p class="empty-msg">No sales in this period.</p>'; return; }
+  var f = function (v) { return 'Rs. ' + Math.round(v); };
+  box.innerHTML = keys.map(function (c) {
+    var r = rows[c], pct = total ? Math.round(r.rev / total * 100) : 0;
+    var its = Object.keys(r.items).sort(function (x, y) { return r.items[y].rev - r.items[x].rev; }).map(function (n) { return escH(n) + ' x' + r.items[n].qty + ' (' + f(r.items[n].rev) + ')'; }).join(', ');
+    return '<div class="bestseller-row"><span><b>' + escH(c) + '</b><br><span class="h-time">' + r.qty + ' sold · profit after ingredients ' + f(r.rev - r.cost) + '</span></span><span><b>' + f(r.rev) + '</b><br><span class="h-time">' + pct + '% of sales</span></span></div><p class="empty-msg" style="padding:0 0 8px;text-align:left;font-size:11px">' + its + '</p>';
+  }).join('') + '<div class="bestseller-row"><span><b>All sales</b></span><span><b>' + f(total) + '</b></span></div>';
+}
+document.addEventListener('change', function (e) { if (e.target && e.target.id === 'categoryRevenueRange') renderCategoryRevenue(); });
+
 function renderMilkReport() {
   var box = document.getElementById('milkReport'), sel = document.getElementById('milkReportRange');
   if (!box || !sel) return;
@@ -5843,7 +5919,7 @@ function renderSummary() {
     (o.items || []).forEach(function (i) {
       var rev = i.price * i.qty * ratio, swapped = 0, cost = 0, info = calculateProductCost(i.name);
       (o.milkSwaps || []).forEach(function (s) { if (s.drink === i.name) { swapped += s.qty; var op = opts.find(function (x) { return x.ingredient === s.ingredient; }), m = milkCostForDrink(i.name, op); if (m) cost += s.qty * m.cost; } });
-      if (info) cost += (i.qty - swapped) * info.cost; else unpriced += i.qty;
+      if (info) cost += (i.qty - swapped) * (info.cost + (otherCosts[i.name] || 0)); else unpriced += i.qty;
       revenue += rev; orev += rev; cogs += cost;
       qtyBy[i.name] = (qtyBy[i.name] || 0) + i.qty; profBy[i.name] = (profBy[i.name] || 0) + rev - cost;
     });
@@ -5858,6 +5934,7 @@ function renderSummary() {
   var row = function (a, b, bold) { return '<div class="bestseller-row"><span>' + (bold ? '<b>' + a + '</b>' : a) + '</span><span>' + (bold ? '<b>' + b + '</b>' : b) + '</span></div>'; };
   var html = row('Sales (' + orders.length + ' orders)', fmtH(revenue)) + row('Cost of what you sold (ingredients)', '- ' + fmtH(cogs)) + row('Profit on drinks', fmtH(gross), true) +
     row('Running costs (electricity, water, other expenses)', '- ' + fmtH(running)) + row('Net profit', fmtH(net), true) +
+    (function () { var sp = spentParts(from || new Date(2000, 0, 1), to || new Date(2100, 0, 1)); return '<p class="empty-msg">Bills in this period (not counted above): stock ' + fmtH(sp.stock) + ', equipment and tools ' + fmtH(sp.equip) + '. See This Week on the Expenses tab for money in versus money out.</p>'; })() +
     (setup ? '<p class="empty-msg">Set-up spending (equipment) of ' + fmtH(setup) + ' is not counted here.</p>' : '') +
     (unpriced ? '<p class="empty-msg">' + unpriced + ' drinks sold have no recipe, so their cost is counted as 0.</p>' : '');
   var sp = profitSplitSettings(), sug = !sp, p = sp || { future: 50, loan: 20, you: 15, family: 15 };
