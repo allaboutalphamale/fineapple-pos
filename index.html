@@ -1229,6 +1229,41 @@ body {
 .take-ctl button{width:34px;height:34px;border-radius:50%;border:none;background:#0F3D3E;color:#fff;font-size:20px;line-height:1;cursor:pointer}
 .take-ctl b{min-width:20px;text-align:center}
 
+/* ===== Stock screen, compact list ===== */
+.sk-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px;position:sticky;top:0;z-index:5;background:var(--cream,#FDF4ED);padding:8px 0}
+.sk-toolbar input[type=search]{flex:1;min-width:160px;padding:10px 12px;border:1px solid #e3d6c8;border-radius:10px;font-size:14px;background:#fff}
+.sk-toolbar select{padding:10px;border:1px solid #e3d6c8;border-radius:10px;background:#fff;font-size:13px}
+.sk-toolbar .btn-small{background:#F26A4B;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+#addIngredientBox{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
+.sk-title{margin:6px 0 4px;font-size:18px}
+.sk-title span{font-weight:400;color:#777;font-size:13px}
+.sk-cat{display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding:9px 12px;background:#0F3D3E;color:#FDF4ED;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;user-select:none}
+.sk-cat small{opacity:.65;font-weight:400;margin-left:4px}
+.sk-arrow{display:inline-block;width:14px;opacity:.8}
+.sk-row{display:grid;grid-template-columns:minmax(120px,2.4fr) 80px 105px 85px 128px;gap:8px;align-items:center;padding:8px 10px}
+.sk-colhead{font-size:11px;color:#8a7d70;text-transform:uppercase;letter-spacing:.04em;padding-top:4px;padding-bottom:2px}
+.sk-colhead span:nth-child(2),.sk-colhead span:nth-child(3),.sk-colhead span:nth-child(4){text-align:right}
+.sk-item{background:#fff;border-bottom:1px solid #f0e6db}
+.sk-item:last-child{border-bottom:none}
+.sk-item.sk-low{background:#FFF6E8}
+.sk-item.sk-empty{background:#FDECEA}
+.sk-name{font-weight:600;font-size:14px;color:#0F3D3E}
+.sk-left{text-align:right;font-weight:700;color:#0F3D3E;font-size:14px}
+.sk-price{text-align:right;font-size:12px;color:#666}
+.sk-value{text-align:right;font-size:13px;color:#4A7C59;font-weight:600}
+.sk-noprice{color:#C4523A;font-style:normal}
+.sk-pill{font-size:10px;font-weight:700;padding:2px 6px;border-radius:20px;margin-left:4px;vertical-align:middle;text-transform:uppercase}
+.sk-pill-warn{background:#F5D9A8;color:#7a4b00}
+.sk-pill-bad{background:#F6C6BE;color:#9b2d1c}
+.sk-btns{display:flex;gap:4px;justify-content:flex-end}
+.sk-item .si-add-btn{background:#4A7C59;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+.sk-more{background:#f2eae1;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700}
+.sk-details{padding:4px 12px 12px 12px;font-size:12px;color:#555;border-top:1px dashed #eadfd3}
+.sk-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.sk-tools .si-cost-btn{background:#0F3D3E;color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px}
+.sk-tools .si-delete{background:none;border:none;color:#C4523A;cursor:pointer;font-size:12px}
+@media (max-width:700px){.sk-row{grid-template-columns:1fr auto;grid-auto-flow:row}.sk-colhead{display:none}.sk-price,.sk-value{display:none}.sk-left{text-align:right}.sk-btns{grid-column:1 / -1;justify-content:flex-start}}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -1520,8 +1555,17 @@ body {
   <!-- ===== STOCK SCREEN ===== -->
   <main class="screen stock-layout" id="screen-stock" style="display:none;">
     <div class="stock-editor">
-      <h3>Add New Ingredient</h3>
-      <div class="menu-form">
+      <div class="sk-toolbar">
+        <input type="search" id="stockSearch" placeholder="Search stock...">
+        <select id="stockFilter">
+          <option value="all">Show everything</option>
+          <option value="low">Low or empty only</option>
+          <option value="nocost">No price set</option>
+        </select>
+        <button id="stockAddToggle" class="btn-small">+ Add ingredient</button>
+      </div>
+      <div class="menu-form" id="addIngredientBox" style="display:none">
+        <h3 style="margin:0 0 6px">Add New Ingredient</h3>
         <input type="text" id="newIngredientName" placeholder="Ingredient name (e.g. Milk)">
         <div class="stock-add-row">
           <input type="number" id="newIngredientQty" placeholder="Starting quantity">
@@ -1538,7 +1582,7 @@ body {
         <button id="addIngredientBtn" class="btn-checkout">Add Ingredient</button>
       </div>
 
-      <h3>Current Stock <span id="totalInventoryValue" style="font-weight:400;color:var(--text-dim);font-size:13px;"></span></h3>
+      <h3 class="sk-title">Current Stock <span id="totalInventoryValue"></span></h3>
       <div id="stockList"></div>
     </div>
   </main>
@@ -3044,97 +3088,115 @@ function stockLedgerHtml(name, ctx) {
 }
 
 // ================= STOCK SCREEN =================
+var stockClosedCats = {};
 function renderStockScreen() {
   const listEl = document.getElementById('stockList');
   listEl.innerHTML = '';
   const names = Object.keys(ingredients);
+  const q = ((document.getElementById('stockSearch') || {}).value || '').trim().toLowerCase();
+  const filt = (document.getElementById('stockFilter') || {}).value || 'all';
 
   let totalValue = 0;
-  names.forEach(n => {
-    const ing = ingredients[n];
-    if (ing.costPerBase != null) totalValue += ing.baseQty * ing.costPerBase;
-  });
+  names.forEach(n => { const ing = ingredients[n]; if (ing.costPerBase != null) totalValue += ing.baseQty * ing.costPerBase; });
   document.getElementById('totalInventoryValue').textContent =
-    names.length > 0 ? `— Total value: Rs. ${Math.round(totalValue).toLocaleString()}` : '';
+    names.length > 0 ? `· ${names.length} items · worth Rs. ${Math.round(totalValue).toLocaleString()}` : '';
 
-  if (names.length === 0) {
-    listEl.innerHTML = '<p class="empty-msg">No ingredients added yet.</p>';
-    return;
-  }
+  if (names.length === 0) { listEl.innerHTML = '<p class="empty-msg">No ingredients added yet.</p>'; return; }
   const stockCtx = buildStockCtx();
+  const fmtPrice = (ing) => {
+    if (ing.costPerBase == null) return '';
+    const fam = unitFamily[ing.baseUnit];
+    if (fam === 'volume') return 'Rs ' + (ing.costPerBase * 1000).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' / L';
+    if (fam === 'weight') return 'Rs ' + (ing.costPerBase * 1000).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' / kg';
+    return 'Rs ' + ing.costPerBase.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' each';
+  };
+  let shown = 0;
   CATEGORIES.forEach(cat => {
-   const inCat = names.filter(n => getCategory(n) === cat);
-   if (inCat.length === 0) return;
-   let catValue = 0;
-   inCat.forEach(n => { const g = ingredients[n]; if (g.costPerBase != null) catValue += g.baseQty * g.costPerBase; });
-   const head = document.createElement('div');
-   head.className = 'stock-cat-head';
-   head.innerHTML = `<span>${cat} <small>(${inCat.length})</small></span><span>Rs. ${Math.round(catValue).toLocaleString()}</span>`;
-   listEl.appendChild(head);
-   inCat.forEach(name => {
-    const ing = ingredients[name];
-    const family = unitFamily[ing.baseUnit];
-    const isLow = ing.minLevel != null && ing.baseQty <= ing.minLevel;
-    const value = ing.costPerBase != null ? Math.round(ing.baseQty * ing.costPerBase) : null;
-    const row = document.createElement('div');
-    row.className = 'stock-item' + (isLow ? ' low-stock' : '');
-    row.innerHTML = `
-      <div>
-        ${(typeof BOTTLE_PHOTOS !== 'undefined' && BOTTLE_PHOTOS[name]) ? `<img class="si-bottle" src="${BOTTLE_PHOTOS[name]}" alt="">` : ''}<span class="si-name">${name}</span>
-        ${isLow ? '<span class="si-warning">LOW STOCK</span>' : ''}
-        ${ing.baseQty < 0 ? '<span class="si-warning">NEGATIVE - not made/bought yet</span>' : ''}
-        ${value != null ? `<span class="si-value">Value: Rs. ${value.toLocaleString()}</span>` : '<span class="si-value" style="color:#C4523A;">No cost set</span>'}
-        ${stockLedgerHtml(name, stockCtx)}
-        ${brandLotsHtml(name)}
-      </div>
-      <div class="si-actions">
-        <span class="si-qty">${formatQty(ing.baseQty, family)}</span>
-        <button class="si-add-btn" data-name="${name}">+ Restock</button>
-        <select class="si-cat-select" title="Category">${CATEGORIES.map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select>
-        <button class="si-cost-btn" data-name="${name}">Set Cost</button>
-        <button class="si-delete" data-name="${name}">Remove</button>
-      </div>
-    `;
-    row.querySelector('.si-add-btn').onclick = () => {
-      const amountStr = prompt(`Add how much ${name}? (in ${ing.baseUnit})`);
-      const amount = Number(amountStr);
-      if (!amountStr || isNaN(amount) || amount <= 0) return;
-
-      const costStr = prompt(`Cost paid for this ${amount} ${ing.baseUnit} of ${name}? (Rs., leave blank to skip)`);
-      const cost = Number(costStr);
-      if (costStr && !isNaN(cost) && cost > 0) {
-        recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: name, qty: amount, unit: ing.baseUnit, total: cost, category: '', note: 'Restock from Stock tab' });
-      } else {
-        ing.baseQty += toBaseQty(amount, ing.baseUnit);
+    let inCat = names.filter(n => getCategory(n) === cat);
+    if (q) inCat = inCat.filter(n => n.toLowerCase().indexOf(q) !== -1);
+    if (filt === 'low') inCat = inCat.filter(n => { const g = ingredients[n]; return g.baseQty <= 0 || (g.minLevel != null && g.baseQty <= g.minLevel); });
+    if (filt === 'nocost') inCat = inCat.filter(n => ingredients[n].costPerBase == null);
+    if (inCat.length === 0) return;
+    shown += inCat.length;
+    let catValue = 0;
+    inCat.forEach(n => { const g = ingredients[n]; if (g.costPerBase != null) catValue += g.baseQty * g.costPerBase; });
+    const closed = !!stockClosedCats[cat] && !q && filt === 'all';
+    const head = document.createElement('div');
+    head.className = 'sk-cat';
+    head.innerHTML = `<span><span class="sk-arrow">${closed ? '▸' : '▾'}</span> ${cat} <small>${inCat.length}</small></span><span>Rs ${Math.round(catValue).toLocaleString()}</span>`;
+    head.onclick = () => { stockClosedCats[cat] = !stockClosedCats[cat]; renderStockScreen(); };
+    listEl.appendChild(head);
+    if (closed) return;
+    const colHead = document.createElement('div');
+    colHead.className = 'sk-row sk-colhead';
+    colHead.innerHTML = '<span>Item</span><span>Left</span><span>Price</span><span>Value</span><span></span>';
+    listEl.appendChild(colHead);
+    inCat.forEach(name => {
+      const ing = ingredients[name];
+      const family = unitFamily[ing.baseUnit];
+      const isLow = ing.minLevel != null && ing.baseQty <= ing.minLevel;
+      const empty = ing.baseQty <= 0;
+      const value = ing.costPerBase != null ? Math.round(ing.baseQty * ing.costPerBase) : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'sk-item' + (empty ? ' sk-empty' : (isLow ? ' sk-low' : ''));
+      const status = ing.baseQty < 0 ? '<span class="sk-pill sk-pill-bad">negative</span>' : (empty ? '<span class="sk-pill sk-pill-bad">empty</span>' : (isLow ? '<span class="sk-pill sk-pill-warn">low</span>' : ''));
+      wrap.innerHTML = `
+        <div class="sk-row">
+          <span class="sk-name">${(typeof BOTTLE_PHOTOS !== 'undefined' && BOTTLE_PHOTOS[name]) ? `<img class="si-bottle" src="${BOTTLE_PHOTOS[name]}" alt="">` : ''}${name} ${status}</span>
+          <span class="sk-left">${formatQty(ing.baseQty, family)}</span>
+          <span class="sk-price">${ing.costPerBase != null ? fmtPrice(ing) : '<i class="sk-noprice">set price</i>'}</span>
+          <span class="sk-value">${value != null ? 'Rs ' + value.toLocaleString() : '-'}</span>
+          <span class="sk-btns"><button class="si-add-btn" data-name="${name}">+ Restock</button><button class="sk-more" title="Details">⋯</button></span>
+        </div>
+        <div class="sk-details" style="display:none">
+          ${stockLedgerHtml(name, stockCtx)}
+          ${brandLotsHtml(name)}
+          <div class="sk-tools"><label>Category <select class="si-cat-select">${CATEGORIES.map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+            <button class="si-cost-btn" data-name="${name}">Set price</button>
+            <button class="si-delete" data-name="${name}">Remove</button></div>
+        </div>`;
+      wrap.querySelector('.sk-more').onclick = () => { const d = wrap.querySelector('.sk-details'); d.style.display = d.style.display === 'none' ? 'block' : 'none'; };
+      wrap.querySelector('.si-add-btn').onclick = () => {
+        const amountStr = prompt(`Add how much ${name}? (in ${ing.baseUnit})`);
+        const amount = Number(amountStr);
+        if (!amountStr || isNaN(amount) || amount <= 0) return;
+        const costStr = prompt(`Cost paid for this ${amount} ${ing.baseUnit} of ${name}? (Rs., leave blank to skip)`);
+        const cost = Number(costStr);
+        if (costStr && !isNaN(cost) && cost > 0) {
+          recordPurchase({ date: todayStr(), supplier: '', billNo: '', kind: 'ingredient', item: name, qty: amount, unit: ing.baseUnit, total: cost, category: '', note: 'Restock from Stock tab' });
+        } else {
+          ing.baseQty += toBaseQty(amount, ing.baseUnit);
+          saveIngredients();
+        }
+        renderStockScreen();
+      };
+      wrap.querySelector('.si-cost-btn').onclick = () => {
+        const fam = unitFamily[ing.baseUnit];
+        const per = fam === 'volume' ? 'L' : (fam === 'weight' ? 'kg' : 'piece');
+        const divisor = fam === 'count' ? 1 : 1000;
+        const s = prompt(`Cost of ${name} per ${per} (Rs.)?`);
+        const v = Number(s);
+        if (!s || isNaN(v) || v <= 0) return;
+        ing.costPerBase = v / divisor;
         saveIngredients();
-      }
-      renderStockScreen();
-    };
-    row.querySelector('.si-cost-btn').onclick = () => {
-      const fam = unitFamily[ing.baseUnit];
-      const per = fam === 'volume' ? 'L' : (fam === 'weight' ? 'kg' : 'piece');
-      const divisor = fam === 'count' ? 1 : 1000;
-      const s = prompt(`Cost of ${name} per ${per} (Rs.)?`);
-      const v = Number(s);
-      if (!s || isNaN(v) || v <= 0) return;
-      ing.costPerBase = v / divisor;
-      saveIngredients();
-      renderStockScreen();
-    };
-    row.querySelector('.si-cat-select').onchange = (e) => {
-      ing.category = e.target.value;
-      saveIngredients();
-      renderStockScreen();
-    };
-    row.querySelector('.si-delete').onclick = () => {
-      delete ingredients[name];
-      saveIngredients();
-      renderStockScreen();
-    };
-    listEl.appendChild(row);
-   });
+        renderStockScreen();
+      };
+      wrap.querySelector('.si-cat-select').onchange = (e) => { ing.category = e.target.value; saveIngredients(); renderStockScreen(); };
+      wrap.querySelector('.si-delete').onclick = () => {
+        if (!confirm('Remove ' + name + ' from stock?')) return;
+        delete ingredients[name]; saveIngredients(); renderStockScreen();
+      };
+      listEl.appendChild(wrap);
+    });
   });
+  if (!shown) listEl.innerHTML = '<p class="empty-msg">Nothing matches.</p>';
 }
+(function () {
+  var s = document.getElementById('stockSearch'), f = document.getElementById('stockFilter'), t = document.getElementById('stockAddToggle');
+  if (s) s.addEventListener('input', renderStockScreen);
+  if (f) f.addEventListener('change', renderStockScreen);
+  if (t) t.addEventListener('click', function () { var b = document.getElementById('addIngredientBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; });
+})();
 
 document.getElementById('addIngredientBtn').addEventListener('click', () => {
   const nameInput = document.getElementById('newIngredientName');
