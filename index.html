@@ -1264,6 +1264,15 @@ body {
 .sk-tools .si-delete{background:none;border:none;color:#C4523A;cursor:pointer;font-size:12px}
 @media (max-width:700px){.sk-row{grid-template-columns:1fr auto;grid-auto-flow:row}.sk-colhead{display:none}.sk-price,.sk-value{display:none}.sk-left{text-align:right}.sk-btns{grid-column:1 / -1;justify-content:flex-start}}
 
+.sk-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.sk-tile{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;background:#fff;border:1px solid #eadfd3;border-radius:14px;padding:14px;cursor:pointer;font-family:inherit}
+.sk-tile:hover{border-color:#F26A4B;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.sk-tile-name{font-weight:700;font-size:15px;color:#0F3D3E}
+.sk-tile-count{font-size:12px;color:#777}
+.sk-tile-val{font-size:13px;color:#4A7C59;font-weight:600}
+.sk-tile .sk-pill{margin-left:0;margin-top:2px}
+.sk-back{background:#fff;border:1px solid #e3d6c8;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;color:#0F3D3E;margin:4px 0}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -3088,7 +3097,7 @@ function stockLedgerHtml(name, ctx) {
 }
 
 // ================= STOCK SCREEN =================
-var stockClosedCats = {};
+var stockClosedCats = {}, stockOpenCat = null;
 function renderStockScreen() {
   const listEl = document.getElementById('stockList');
   listEl.innerHTML = '';
@@ -3103,6 +3112,28 @@ function renderStockScreen() {
 
   if (names.length === 0) { listEl.innerHTML = '<p class="empty-msg">No ingredients added yet.</p>'; return; }
   const stockCtx = buildStockCtx();
+  const browsing = !q && filt === 'all';
+  if (browsing && !stockOpenCat) {
+    // Overview: one tile per category
+    const grid = document.createElement('div'); grid.className = 'sk-tiles';
+    CATEGORIES.forEach(cat => {
+      const inCat = names.filter(n => getCategory(n) === cat);
+      if (!inCat.length) return;
+      let v = 0, low = 0;
+      inCat.forEach(n => { const g = ingredients[n]; if (g.costPerBase != null) v += g.baseQty * g.costPerBase; if (g.baseQty <= 0 || (g.minLevel != null && g.baseQty <= g.minLevel)) low++; });
+      const t = document.createElement('button'); t.className = 'sk-tile';
+      t.innerHTML = `<span class="sk-tile-name">${cat}</span><span class="sk-tile-count">${inCat.length} items</span><span class="sk-tile-val">Rs ${Math.round(v).toLocaleString()}</span>${low ? `<span class="sk-pill sk-pill-bad">${low} low or empty</span>` : ''}`;
+      t.onclick = () => { stockOpenCat = cat; renderStockScreen(); window.scrollTo(0, 0); };
+      grid.appendChild(t);
+    });
+    listEl.appendChild(grid);
+    return;
+  }
+  if (browsing && stockOpenCat) {
+    const back = document.createElement('button'); back.className = 'sk-back'; back.textContent = '← All categories';
+    back.onclick = () => { stockOpenCat = null; renderStockScreen(); };
+    listEl.appendChild(back);
+  }
   const fmtPrice = (ing) => {
     if (ing.costPerBase == null) return '';
     const fam = unitFamily[ing.baseUnit];
@@ -3112,6 +3143,7 @@ function renderStockScreen() {
   };
   let shown = 0;
   CATEGORIES.forEach(cat => {
+    if (browsing && stockOpenCat && cat !== stockOpenCat) return;
     let inCat = names.filter(n => getCategory(n) === cat);
     if (q) inCat = inCat.filter(n => n.toLowerCase().indexOf(q) !== -1);
     if (filt === 'low') inCat = inCat.filter(n => { const g = ingredients[n]; return g.baseQty <= 0 || (g.minLevel != null && g.baseQty <= g.minLevel); });
@@ -3120,11 +3152,11 @@ function renderStockScreen() {
     shown += inCat.length;
     let catValue = 0;
     inCat.forEach(n => { const g = ingredients[n]; if (g.costPerBase != null) catValue += g.baseQty * g.costPerBase; });
-    const closed = !!stockClosedCats[cat] && !q && filt === 'all';
+    const closed = false;
     const head = document.createElement('div');
     head.className = 'sk-cat';
-    head.innerHTML = `<span><span class="sk-arrow">${closed ? '▸' : '▾'}</span> ${cat} <small>${inCat.length}</small></span><span>Rs ${Math.round(catValue).toLocaleString()}</span>`;
-    head.onclick = () => { stockClosedCats[cat] = !stockClosedCats[cat]; renderStockScreen(); };
+    head.innerHTML = `<span>${cat} <small>${inCat.length}</small></span><span>Rs ${Math.round(catValue).toLocaleString()}</span>`;
+    head.style.cursor = 'default';
     listEl.appendChild(head);
     if (closed) return;
     const colHead = document.createElement('div');
