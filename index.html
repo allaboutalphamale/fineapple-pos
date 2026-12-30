@@ -1273,6 +1273,8 @@ body {
 .sk-tile .sk-pill{margin-left:0;margin-top:2px}
 .sk-back{background:#fff;border:1px solid #e3d6c8;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;color:#0F3D3E;margin:4px 0}
 
+.rc2-avg{display:block;width:100%;margin-bottom:6px;padding:8px;border:1px dashed #4A7C59;background:#f4faf5;color:#2f5d3c;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -2079,6 +2081,7 @@ function formatQty(baseQty, family) {
 // complete=false means one or more ingredients in the recipe have no cost set yet.
 function calculateProductCost(productName) {
   const recipe = recipes[productName];
+  if ((!recipe || recipe.length === 0) && (otherCosts[productName] || 0) > 0) return { cost: 0, complete: true, estimated: false, average: true };
   if (!recipe || recipe.length === 0) return null;
   let cost = 0, complete = true, estimated = false;
   recipe.forEach(line => {
@@ -2171,6 +2174,8 @@ function categoryChipsHtml(byCat) {
 // Line-by-line ingredient cost breakdown, for the Costing screen.
 function calculateProductCostDetailed(productName) {
   const recipe = recipes[productName];
+  // Food you cost by one average figure per portion (no ingredient list): the average cost is entered as the item's "other cost"
+  if ((!recipe || recipe.length === 0) && (otherCosts[productName] || 0) > 0) return { lines: [], ingredientCost: 0, complete: true, estimated: false, missing: [], hasRecipe: true, average: true, byCategory: {} };
   if (!recipe || recipe.length === 0) return { lines: [], ingredientCost: 0, complete: true, estimated: false, missing: [], hasRecipe: false };
   let ingredientCost = 0, complete = true, estimated = false;
   const missing = new Set();
@@ -3559,7 +3564,7 @@ function renderCostingScreen() {
       tbl.innerHTML = `<div class="cs-th"><span>Item</span><span>Cost</span><span>Price</span><span>Margin</span><span>Suggested</span></div>`;
       list.forEach(r => {
         const mc = r.state !== 'ok' ? '' : (r.margin >= 60 ? 'good' : (r.margin < 30 ? 'bad' : 'mid'));
-        const lines = r.d.hasRecipe ? r.d.lines.map(l => l.lineCost == null
+        const lines = r.d.average ? '<p class="empty-msg" style="padding:4px 0;">Costed with one average figure per portion.</p>' : r.d.hasRecipe ? r.d.lines.map(l => l.lineCost == null
           ? `<div class="cs-line"><span>${l.ingredient} &middot; ${l.amount} ${l.unit}</span><span class="cs-miss">no cost yet</span></div>`
           : `<div class="cs-line"><span>${l.ingredient} &middot; ${l.amount} ${l.unit}</span><span>${fmt0(l.lineCost)}${l.partial ? ' so far' : (l.estimated ? ' est.' : '')}</span></div>`).join('')
           : '<p class="empty-msg" style="padding:4px 0;">No recipe linked. Add it in the Recipes tab (open the item and add ingredients) and the cost appears here.</p>';
@@ -3578,7 +3583,7 @@ function renderCostingScreen() {
             ${r.d.hasRecipe ? categoryChipsHtml(r.d.byCategory) : ''}
             ${r.state === 'partial' ? `<div class="cs-warnbox">Still missing a cost for: ${r.d.missing.join(', ')}. Set them in Stock &rarr; Set Cost.</div>` : ''}
             <div class="cs-actions">
-              <label>Other cost (electricity, packaging)<input type="number" class="other-cost-input" data-name="${r.item.name}" value="${r.other || ''}" placeholder="0"></label>
+              <label>${!r.d.hasRecipe || r.d.average ? 'Average cost per portion' : 'Other cost (electricity, packaging)'}<input type="number" class="other-cost-input" data-name="${r.item.name}" value="${r.other || ''}" placeholder="0"></label>
               ${r.sugg != null ? `<button class="costing-apply-btn" data-name="${r.item.name}" data-cat="${r.cat}" data-price="${Math.round(r.sugg)}">Set menu price to ${fmt0(r.sugg)}</button>` : ''}
             </div>
           </div>`;
@@ -4848,11 +4853,21 @@ function recipeCard(cat, item) {
     <div class="rc2-body">
       <h4>${name}</h4>
       <div class="rc2-priceline"><b>Rs. ${item.price}</b>${d.hasRecipe && d.complete ? `<span class="rc2-margin ${mClass}">${margin.toFixed(0)}% margin</span>` : ''}</div>
-      <div class="rc2-meta">${d.hasRecipe ? `Cost Rs. ${cost.toFixed(0)}${d.complete ? '' : ' so far'}` : '<span class="rc-warn">No recipe yet</span>'}${alc > 0 ? ` &middot; ${alc.toFixed(0)} ml alcohol` : ''}${pk ? ` &middot; ${pk.gramsPerPiece} g piece` : ''}</div>
+      <div class="rc2-meta">${d.hasRecipe ? `${d.average ? 'Average cost' : 'Cost'} Rs. ${cost.toFixed(0)}${d.complete ? '' : ' so far'}` : '<span class="rc-warn">No recipe yet</span>'}${alc > 0 ? ` &middot; ${alc.toFixed(0)} ml alcohol` : ''}${pk ? ` &middot; ${pk.gramsPerPiece} g piece` : ''}</div>
       ${can != null ? `<div class="rc2-can ${can === 0 ? 'low' : ''}">${can} ${pk ? 'pieces' : 'drinks'} possible</div>` : ''}
       ${rl.length ? `<details><summary>Recipe (${rl.length})</summary>${lines}${meta.notes ? `<div class="rc-notes">${String(meta.notes).replace(/</g, '&lt;')}</div>` : ''}</details>` : ''}
+      ${!rl.length ? '<button class="rc2-avg">' + (d.average ? 'Change average cost' : 'Set average cost per portion') + '</button>' : ''}
       <button class="rc2-edit">Edit</button>
     </div>`;
+  var avgBtn = card.querySelector('.rc2-avg');
+  if (avgBtn) avgBtn.onclick = function () {
+    var s = prompt('Average cost of one portion of ' + name + ' (Rs.)?', otherCosts[name] || '');
+    if (s === null) return;
+    var v = Number(s);
+    if (isNaN(v) || v < 0) return;
+    if (v > 0) otherCosts[name] = v; else delete otherCosts[name];
+    saveOtherCosts(); renderRecipesScreen();
+  };
   card.querySelector('.rc2-edit').onclick = () => openRecipeStudio(name);
   card.querySelector('.rc2-photo').onclick = () => openRecipeStudio(name);
   return card;
