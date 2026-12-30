@@ -1443,6 +1443,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 :root[data-theme="blush"]{--teal:#3A1F2B;--ink:#3A1F2B;--sand:#FBF1F0;--orange:#E8618C;--coral:#E8618C;--leaf:#2F6F5E;--moss:#2F6F5E;--moss-dark:#1F5043;--mint:#FADDE3;--hair:#F0D9DB;--sun:#F7C873;--text-dim:#80626C}
 .day-chip.open{background:var(--leaf)}
 .day-chip.closed{background:var(--orange)}
+/* top bar: logo and tools on the first row, all tabs on one tidy row below */
+.topbar{flex-wrap:wrap;align-items:center;row-gap:4px;padding:8px 20px 6px}
+.brand{order:1;flex:none}
+.topbar-right{order:2;flex:none;margin-left:auto;flex-wrap:nowrap;white-space:nowrap}
+.topnav{order:3;flex:1 1 100%;min-width:0;justify-content:center;flex-wrap:wrap;gap:2px}
+.nav-btn{padding:6px 12px}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
