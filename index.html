@@ -1605,6 +1605,25 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .rev-toast{position:fixed;top:70px;right:-420px;max-width:360px;background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);z-index:400;cursor:pointer;font-weight:600;transition:right .4s var(--ease)}
 .rev-toast.in{right:16px}
 
+/* bigger payment window */
+#paymentBox{width:min(980px,95vw);max-height:94vh;padding:26px 30px}
+#paymentBox h3{font-size:22px}
+#paymentBox .total-row{font-size:26px}
+#paymentBox .pay-cols{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start;margin-top:10px}
+#paymentBox .pay-r{position:sticky;top:0}
+#paymentBox .payment button,#paymentBox .disc-toggle{padding:14px 10px;font-size:16px}
+#paymentBox .comp-lbl{font-size:14px}
+#paymentBox select,#paymentBox textarea,#paymentBox input[type=text],#paymentBox input[type=number]{font-size:16px;padding:10px}
+#paymentBox .take-box{padding:14px;margin-top:12px}
+#paymentBox .take-box *{font-size:15px}
+#paymentBox .take-box button{width:44px;height:44px;font-size:22px}
+#paymentBox .notes-grid button{padding:16px 6px;font-size:17px}
+#paymentBox .tender-summary{font-size:17px}
+#paymentBox .receipt-actions{margin-top:16px}
+#paymentBox .receipt-actions .btn-checkout{padding:16px;font-size:17px}
+@media(max-width:760px){#paymentBox .pay-cols{grid-template-columns:1fr}#paymentBox .pay-r{position:static}}
+#paymentBox .receipt-actions .btn-small{font-size:16px;padding:16px;border-radius:12px;color:#fff}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1705,6 +1724,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
         <span id="paymentTotal">Rs. 0</span>
       </div>
       <div class="payment" id="payment"></div>
+      <div class="pay-cols"><div class="pay-l">
       <button class="disc-toggle" id="discToggle" type="button">+ Add discount</button>
       <div class="comp-box" id="discBox" style="display:none;">
         <label class="comp-lbl">Discount</label>
@@ -1737,6 +1757,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
         <div class="comp-lbl">Takeaway items (free, not charged)</div>
         <div id="takeRows"></div>
       </div>
+      </div><div class="pay-r">
       <div class="cash-tender" id="cashTender" style="display:none;">
         <span class="cash-tender-label">Notes received:</span>
         <div class="notes-grid" id="notesGrid"></div>
@@ -1768,6 +1789,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
         <button class="btn-checkout" id="checkoutBtn" disabled>Complete Order</button>
         <button class="btn-small" id="backToOrderBtn">Back</button>
       </div>
+      </div></div>
     </div>
   </div>
 
