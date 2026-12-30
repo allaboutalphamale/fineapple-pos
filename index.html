@@ -3888,7 +3888,7 @@ function expensesBetween(start, end) {
 function spentParts(start, end) {
   const inR = d => { const t = new Date(d); return t >= start && t < end; };
   let other = 0, stock = 0, equip = 0;
-  expenses.forEach(e => { if (inR(e.date)) other += Number(e.amount) || 0; });
+  expenses.forEach(e => { if (inR(e.date) && !e.advance) other += Number(e.amount) || 0; });
   purchases.forEach(p => { if (inR(p.date)) { if (p.kind === 'asset') equip += Number(p.total) || 0; else stock += Number(p.total) || 0; } });
   return { other, stock, equip, total: other + stock + equip };
 }
@@ -4023,7 +4023,7 @@ function renderExpenseBreakdownChart() {
   const monthEnd = new Date(monthStart); monthEnd.setMonth(monthEnd.getMonth() + 1);
 
   const totals = {};
-  expenses.filter(e => { const t = new Date(e.date); return t >= monthStart && t < monthEnd; })
+  expenses.filter(e => { const t = new Date(e.date); return t >= monthStart && t < monthEnd && !e.advance; })
     .forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.amount; });
   purchases.filter(p => { const t = new Date(p.date); return t >= monthStart && t < monthEnd; })
     .forEach(p => { const k = p.kind === 'asset' ? 'Bills: equipment and tools' : 'Bills: stock'; totals[k] = (totals[k] || 0) + (Number(p.total) || 0); });
@@ -6718,7 +6718,7 @@ function renderSummary() {
     hours[h] = (hours[h] || 0) + orev; days[wd] = (days[wd] || 0) + orev;
   });
   var running = 0, setup = 0;
-  expenses.forEach(function (e) { if (inR(e.date) && !separateExpense(e)) { if (/equipment/i.test(e.category || '')) setup += e.amount; else running += e.amount; } });
+  expenses.forEach(function (e) { if (inR(e.date) && !separateExpense(e) && !e.advance) { if (/equipment/i.test(e.category || '')) setup += e.amount; else running += e.amount; } });
   var gross = revenue - cogs, net = gross - running;
   var top = function (obj, n, fmt) { return Object.entries(obj).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n).map(function (x) { return escH(x[0]) + ' (' + fmt(x[1]) + ')'; }).join(', ') || '-'; };
   var low = Object.entries(hours).sort(function (a, b) { return a[1] - b[1]; }).slice(0, 3).map(function (x) { return x[0] + ':00'; }).join(', ');
