@@ -6551,7 +6551,30 @@ ph.addEventListener('dragover',function(e){if(e.dataTransfer&&Array.prototype.in
 ph.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length){e.preventDefault();addFiles(e.dataTransfer.files,'draft')}});
 document.querySelectorAll('#screen-feed .fp-seg button').forEach(function(b){b.onclick=function(){mode=b.dataset.mode;document.querySelectorAll('#screen-feed .fp-seg button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});render()}});
 $('fp_handle').oninput=function(){var v=this.value.trim()||'fineapple';$('fp_av').textContent=v.charAt(0).toUpperCase();put('meta',{k:'handle',v:this.value})};
-var loaded=false;window.renderFeedScreen=function(){if(loaded){render();return}loaded=true;openDB(function(){loadAll(function(){$('fp_av').textContent=($('fp_handle').value||'f').charAt(0).toUpperCase();render()})})};
+// Pictures delivered by an update file are parked in localStorage, then moved into the feed here (analysed and saved).
+function importPending(cb){
+  var KEY='fineapple_feed_import',raw=null;
+  try{raw=localStorage.getItem(KEY)}catch(e){}
+  if(!raw)return cb();
+  var arr;try{arr=JSON.parse(raw)}catch(e){return cb()}
+  var have={};items.forEach(function(it){have[it.id]=1});
+  var todo=(arr||[]).filter(function(x){return x&&x.id&&x.src&&!have[x.id]});
+  if(!todo.length){try{localStorage.removeItem(KEY)}catch(e){}return cb()}
+  var left=todo.length,got={};
+  function fin(){
+    if(--left>0)return;
+    todo.forEach(function(x){if(got[x.id])items.push(got[x.id])});
+    sortGroups();saveOrder();
+    try{localStorage.removeItem(KEY)}catch(e){}
+    cb();
+  }
+  todo.forEach(function(x){
+    var im=new Image();
+    im.onload=function(){var cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').drawImage(im,0,0);var an=analyse(cv);got[x.id]={id:x.id,group:x.group||'posted',src:x.src,pal:an.pal,L:an.L,C:an.C,B:an.B};fin()};
+    im.onerror=fin;im.src=x.src;
+  });
+}
+var loaded=false;window.renderFeedScreen=function(){if(loaded){render();return}loaded=true;openDB(function(){loadAll(function(){importPending(function(){$('fp_av').textContent=($('fp_handle').value||'f').charAt(0).toUpperCase();render()})})})};
 })();
 
 </script>
