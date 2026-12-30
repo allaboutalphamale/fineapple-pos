@@ -1588,6 +1588,23 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .fp-hl-c:not(.fp-hl-new) ~ *{}
 .fp-hl-new{border-style:dashed}
 
+/* Google reviews bell */
+#revBtn{position:relative}
+#revBtn.rev-new{background:color-mix(in srgb,var(--orange) 16%,#fff);color:var(--orange);animation:revring 1.6s ease-in-out infinite}
+@keyframes revring{0%,100%{transform:rotate(0)}10%{transform:rotate(14deg)}20%{transform:rotate(-12deg)}30%{transform:rotate(8deg)}40%{transform:rotate(0)}}
+#revBadge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:99px;background:var(--orange);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.rev-panel{position:fixed;top:64px;right:16px;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;border:1px solid var(--hair);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.2);z-index:300;padding:14px 16px;animation:fp-pop .2s var(--ease)}
+.rev-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.rev-head button{border:0;background:transparent;font-size:24px;cursor:pointer}
+.rev-url{display:flex;gap:6px}.rev-url input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid var(--hair);font:inherit;font-size:12.5px}
+.rev-msg{font-size:12px;color:var(--text-dim);min-height:16px;margin:6px 0}
+.rev-help{font-size:13px;color:var(--text-dim);margin:0 0 10px}
+.rev-item{padding:10px 0;border-top:1px solid var(--hair);font-size:13px}.rev-item.new{background:color-mix(in srgb,var(--orange) 7%,transparent);margin:0 -8px;padding:10px 8px;border-radius:10px}
+.rev-item p{margin:4px 0 0;color:var(--text-dim);white-space:pre-wrap}
+.rev-top{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--text-dim);margin-bottom:3px}.rev-top em{font-style:normal;background:var(--orange);color:#fff;border-radius:99px;padding:1px 7px;font-weight:800;font-size:10px}
+.rev-st{color:#F5A623;letter-spacing:1px}.rev-st i{font-style:normal;color:#ddd}
+.rev-toast{position:fixed;top:70px;right:-420px;max-width:360px;background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);z-index:400;cursor:pointer;font-weight:600;transition:right .4s var(--ease)}
+.rev-toast.in{right:16px}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1614,6 +1631,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
       <button class="nav-btn" data-screen="personal">Personal</button>
     </nav>
     <div class="topbar-right">
+      <button id="revBtn" class="icon-btn" type="button" title="Google reviews" aria-label="Google reviews"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.500 7.500 2.500 7.500h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="revBadge" hidden>0</span></button>
       <button id="themeBtn" class="icon-btn" type="button" title="Colour theme" aria-label="Colour theme" aria-haspopup="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="10" r="1.2" fill="currentColor"/><path d="M12 21c-1.5 0-2-1.2-1.4-2.4.5-1 .2-2.1-1-2.1H8"/></svg></button>
       <button class="nav-btn ig-btn" data-screen="feed" title="Feed planner (Instagram grid)" aria-label="Feed planner"><img src="data:image/png;base64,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" alt="" width="22" height="22" style="display:block;pointer-events:none"></button>
       <button id="fullscreenBtn" class="fullscreen-btn" title="Toggle fullscreen">Fullscreen</button>
@@ -2244,7 +2262,11 @@ Merchandise 🌴 - @tanpeople.club</textarea>
     </div>
   </div>
 
-  <script>
+  <div id="revPanel" class="rev-panel" hidden>
+  <div class="rev-head"><b>Google reviews</b><button type="button" id="revClose" aria-label="Close">&times;</button></div>
+  <div id="revBody"></div>
+</div>
+<script>
 // If the chart library can't load (no internet), keep everything else working.
 if (typeof Chart === 'undefined') { window.Chart = function () { this.destroy = function () {}; this.update = function () {}; }; }
 
@@ -7234,6 +7256,58 @@ function renderReports() {
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = 'fineapple-report-' + rpMode + '-' + new Date(rpRange()[0]).toISOString().slice(0, 10) + '.csv'; a.click();
   };
+})();
+
+
+// ================= GOOGLE REVIEWS (bell + notification, reads your own review feed) =================
+(function(){
+  var URL_KEY='fineapple_reviews_url', SEEN_KEY='fineapple_reviews_seen', CACHE_KEY='fineapple_reviews_cache';
+  var btn=document.getElementById('revBtn'), badge=document.getElementById('revBadge'), panel=document.getElementById('revPanel'), body=document.getElementById('revBody');
+  if(!btn)return;
+  function g(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
+  function s(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function seen(){try{return JSON.parse(g(SEEN_KEY,'[]'))}catch(e){return []}}
+  function cache(){try{return JSON.parse(g(CACHE_KEY,'[]'))}catch(e){return []}}
+  function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  function unseenCount(){var sn=seen();return cache().filter(function(r){return sn.indexOf(r.id)<0}).length}
+  function updBadge(){var n=unseenCount();badge.hidden=!n;badge.textContent=n>9?'9+':n;btn.classList.toggle('rev-new',n>0)}
+  function toast(t){var d=document.createElement('div');d.className='rev-toast';d.textContent=t;d.onclick=function(){d.remove();open()};document.body.appendChild(d);setTimeout(function(){d.classList.add('in')},20);setTimeout(function(){d.remove()},12000)}
+  function stars(n){n=Math.max(0,Math.min(5,Number(n)||0));return n?'<span class="rev-st">'+'\u2605'.repeat(n)+'<i>'+'\u2605'.repeat(5-n)+'</i></span>':''}
+  function render(){
+    var url=g(URL_KEY,''),list=cache(),sn=seen();
+    var h='';
+    if(!url){h+='<p class="rev-help">Connect your review feed to get a bell and a pop-up when Google tells you about a new review. Paste your feed link below. (Steps: the Fineapple-reviews-setup file I sent you.)</p>'}
+    h+='<div class="rev-url"><input id="revUrl" placeholder="Paste your review feed link" value="'+esc(url)+'"><button type="button" id="revSave" class="btn-small">Save</button><button type="button" id="revNow" class="btn-small">Check now</button></div><div id="revMsg" class="rev-msg"></div>';
+    if(list.length){
+      h+='<div class="rev-list">'+list.map(function(r){var isNew=sn.indexOf(r.id)<0;return '<div class="rev-item'+(isNew?' new':'')+'"><div class="rev-top">'+(isNew?'<em>NEW</em>':'')+stars(r.stars)+'<span>'+esc(new Date(r.date).toLocaleString('en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'</span></div><b>'+esc(r.subject)+'</b><p>'+esc(r.text)+'</p></div>'}).join('')+'</div><button type="button" id="revRead" class="btn-small" style="margin-top:10px">Mark all as read</button>';
+    }else if(url)h+='<p class="rev-help">No review emails found yet.</p>';
+    body.innerHTML=h;
+    document.getElementById('revSave').onclick=function(){s(URL_KEY,document.getElementById('revUrl').value.trim());check(true)};
+    document.getElementById('revNow').onclick=function(){check(true)};
+    var rd=document.getElementById('revRead');if(rd)rd.onclick=function(){s(SEEN_KEY,JSON.stringify(cache().map(function(r){return r.id})));updBadge();render()};
+  }
+  function msg(t){var m=document.getElementById('revMsg');if(m)m.textContent=t}
+  function open(){panel.hidden=false;render()}
+  function close(){panel.hidden=true}
+  var first=true;
+  function check(manual){
+    var url=g(URL_KEY,'');if(!url){if(manual)msg('Paste your feed link first.');return}
+    if(manual)msg('Checking...');
+    fetch(url,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      if(!j||!j.ok)throw new Error('bad');
+      var old=cache().map(function(r){return r.id}),list=(j.reviews||[]).sort(function(a,b){return new Date(b.date)-new Date(a.date)});
+      var fresh=list.filter(function(r){return old.indexOf(r.id)<0});
+      s(CACHE_KEY,JSON.stringify(list));
+      if(first&&!old.length){s(SEEN_KEY,JSON.stringify(list.map(function(r){return r.id})))}  // first connect: do not shout about old reviews
+      else if(fresh.length){toast('New Google review: '+(fresh[0].subject||'')+(fresh.length>1?' (+'+(fresh.length-1)+' more)':''));}
+      first=false;updBadge();if(!panel.hidden){render();msg('Checked. '+list.length+' review emails found.')}
+    }).catch(function(){first=false;if(manual||!panel.hidden)msg('Could not read the feed. Check the link, and that it is deployed for "Anyone".')});
+  }
+  btn.onclick=function(){panel.hidden?open():close()};
+  document.getElementById('revClose').onclick=close;
+  updBadge();
+  setTimeout(function(){check(false)},4000);
+  setInterval(function(){check(false)},5*60*1000);
 })();
 
 </script>
