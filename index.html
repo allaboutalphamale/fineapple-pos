@@ -1498,6 +1498,34 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .dd-top span{color:var(--text-dim);font-size:12px}
 .dd-items{font-size:12.5px;color:var(--text-dim);margin:2px 0 0 86px}
 
+/* reports */
+.rp-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.rp-seg{display:flex;background:color-mix(in srgb,var(--orange) 10%,#fff);border-radius:999px;padding:3px}
+.rp-seg button{border:0;background:transparent;padding:7px 18px;border-radius:999px;font:inherit;font-weight:600;font-size:13px;color:var(--ink);cursor:pointer;transition:all .2s var(--ease)}
+.rp-seg button.on{background:var(--ink);color:#fff}
+.rp-nav{display:flex;align-items:center;gap:8px;flex:1}
+.rp-nav b{min-width:210px;text-align:center;font-size:15px}
+.rp-tiles .day-tile em{display:block;font-style:normal;font-size:11.5px;color:var(--text-dim);margin-top:2px}
+.rp-up{color:var(--leaf);font-weight:700}.rp-down{color:color-mix(in srgb,var(--orange) 82%,#000);font-weight:700}
+#screen-reports .dash-panel{margin-bottom:16px}
+.rp-cols{display:flex;gap:6px;align-items:flex-end;height:190px;margin-top:12px}
+.rp-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
+.rp-col i{display:block;width:100%;background:linear-gradient(180deg,var(--sun),var(--orange));border-radius:7px 7px 2px 2px;transition:height .5s var(--ease)}
+.rp-col.peak i{background:var(--ink)}
+.rp-col .rp-n{font-size:11px;font-weight:700;height:14px}
+.rp-col em{font-style:normal;font-size:10px;color:var(--text-dim);white-space:nowrap}
+.rp-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.rp-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);padding:6px 8px;border-bottom:2px solid var(--hair)}
+.rp-table td{padding:8px;border-bottom:1px solid var(--hair)}
+.rp-table tr.rp-click{cursor:pointer}.rp-table tr.rp-click:hover td{background:color-mix(in srgb,var(--orange) 8%,transparent)}
+.rp-table tr.rp-tot td{font-weight:800;border-top:2px solid var(--ink);background:color-mix(in srgb,var(--orange) 7%,transparent)}
+.rp-hint{font-size:12px;color:var(--text-dim);margin-top:8px}
+.rp-heat{margin-top:10px;overflow-x:auto}
+.rp-hrow{display:flex;gap:3px;align-items:center;margin-bottom:3px}
+.rp-hrow>span:first-child{width:34px;font-size:11px;color:var(--text-dim);flex:none}
+.rp-hrow .rp-cell{flex:1;height:22px;background:var(--orange);border-radius:5px;min-width:10px}
+.rp-hh span:not(:first-child){flex:1;font-size:9px;color:var(--text-dim);min-width:10px;overflow:visible;white-space:nowrap}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1511,6 +1539,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
       <button class="nav-btn active" data-screen="pos">POS</button>
       <button class="nav-btn" data-screen="tables">Tables</button>
       <button class="nav-btn" data-screen="dashboard">Dashboard</button>
+      <button class="nav-btn" data-screen="reports">Reports</button>
       <button class="nav-btn" data-screen="recipes">Recipes</button>
       <button class="nav-btn" data-screen="menu">Manage Menu</button>
       <button class="nav-btn" data-screen="stock">Stock</button>
@@ -1675,6 +1704,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
   </div>
 
   <!-- ===== DASHBOARD SCREEN ===== -->
+  <main class="screen dashboard-layout" id="screen-reports" style="display:none;">
+    <div class="rp-bar">
+      <div class="rp-seg" id="rpMode"><button data-m="day">Day</button><button data-m="week">Week</button><button data-m="month">Month</button></div>
+      <div class="rp-nav"><button class="btn-small" id="rpPrev">&lsaquo;</button><b id="rpLabel"></b><button class="btn-small" id="rpNext">&rsaquo;</button><button class="btn-small" id="rpToday">Today</button></div>
+      <button class="btn-small" id="rpCsv">Download table (CSV)</button>
+    </div>
+    <div id="rpBody"></div>
+  </main>
+
   <main class="screen dashboard-layout" id="screen-dashboard" style="display:none;">
     <div class="dash-top">
       <div class="dash-card">
@@ -2529,7 +2567,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed', 'reports'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2537,6 +2575,7 @@ function showScreen(name) {
   });
   if (name === 'tables') renderFloorPlan();
   if (name === 'dashboard') renderDashboard();
+  if (name === 'reports') renderReports();
   if (name === 'menu') renderMenuEditor();
   if (name === 'stock') renderStockScreen();
   if (name === 'expenses') renderExpensesScreen();
@@ -6879,6 +6918,114 @@ var loaded=false;window.renderFeedScreen=function(){if(loaded){render();return}l
     document.addEventListener('click',function(e){if(menu&&!menu.contains(e.target))close()});
     document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
   }
+})();
+
+
+// ================= REPORTS (day / week / month, order timing) =================
+var rpMode = 'week', rpAnchor = new Date();
+function rpRange() {
+  var s = new Date(rpAnchor), e;
+  s.setHours(0, 0, 0, 0);
+  if (rpMode === 'day') { e = new Date(s); e.setDate(e.getDate() + 1); }
+  else if (rpMode === 'week') { s = getMondayOfWeek(s); e = new Date(s); e.setDate(e.getDate() + 7); }
+  else { s = new Date(s.getFullYear(), s.getMonth(), 1); e = new Date(s.getFullYear(), s.getMonth() + 1, 1); }
+  return [s, e];
+}
+function rpShift(n) {
+  if (rpMode === 'day') rpAnchor.setDate(rpAnchor.getDate() + n);
+  else if (rpMode === 'week') rpAnchor.setDate(rpAnchor.getDate() + 7 * n);
+  else rpAnchor = new Date(rpAnchor.getFullYear(), rpAnchor.getMonth() + n, 1);
+}
+function rpOrders(s, e) { return getSavedOrders().filter(function (o) { var t = new Date(o.dateTime); return t >= s && t < e; }); }
+function rpRev(o) { return o.revenue != null ? o.revenue : o.total; }
+function rpPct(a, b) { if (!b) return a ? '<span class="rp-up">new</span>' : '&ndash;'; var p = Math.round((a - b) / b * 100); return '<span class="' + (p >= 0 ? 'rp-up' : 'rp-down') + '">' + (p >= 0 ? '&#9650; ' : '&#9660; ') + Math.abs(p) + '%</span>'; }
+var rpRows = [];
+function renderReports() {
+  var body = document.getElementById('rpBody'); if (!body) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#rpMode button'), function (b) { b.classList.toggle('on', b.dataset.m === rpMode); });
+  var r = rpRange(), s = r[0], e = r[1];
+  var span = (e - s) / 864e5;
+  var pS = new Date(s), pE = new Date(s);
+  if (rpMode === 'month') pS = new Date(s.getFullYear(), s.getMonth() - 1, 1); else pS.setDate(pS.getDate() - span);
+  var label = rpMode === 'day' ? s.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : rpMode === 'week' ? s.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) + ' – ' + new Date(e - 864e5).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+    : s.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  document.getElementById('rpLabel').textContent = label;
+  var list = rpOrders(s, e), prev = rpOrders(pS, pE);
+  if (!list.length) { rpRows = []; body.innerHTML = '<div class="dash-panel"><p class="empty-msg">No orders in this period.</p></div>'; return; }
+  var rev = list.reduce(function (t, o) { return t + rpRev(o); }, 0), prevRev = prev.reduce(function (t, o) { return t + rpRev(o); }, 0);
+  var st = timingStats(list);
+  // per day
+  var byDay = {};
+  list.forEach(function (o) { var k = new Date(o.dateTime).toDateString(); (byDay[k] = byDay[k] || []).push(o); });
+  var days = Object.keys(byDay).map(function (k) { return new Date(k); }).sort(function (x, y) { return x - y; });
+  var firstMins = [], lastMins = [];
+  var dayRows = days.map(function (d) {
+    var l = byDay[d.toDateString()].slice().sort(function (x, y) { return new Date(x.dateTime) - new Date(y.dateTime); });
+    var q = timingStats(l), rv = l.reduce(function (t, o) { return t + rpRev(o); }, 0);
+    var f = new Date(l[0].dateTime), la = new Date(l[l.length - 1].dateTime);
+    firstMins.push(f.getHours() * 60 + f.getMinutes()); lastMins.push(la.getHours() * 60 + la.getMinutes());
+    return { d: d, n: l.length, rev: rv, avgO: rv / l.length, first: l[0].dateTime, last: l[l.length - 1].dateTime, avgT: q.avg, peak: q.peak };
+  });
+  var avgFirst = firstMins.reduce(function (t, v) { return t + v; }, 0) / firstMins.length, avgLast = lastMins.reduce(function (t, v) { return t + v; }, 0) / lastMins.length;
+  var parts = T_PARTS.map(function (p) { var l = list.filter(function (o) { return tPart(new Date(o.dateTime).getHours()) === p; }); var rv = l.reduce(function (t, o) { return t + rpRev(o); }, 0); return { p: p, n: l.length, rev: rv }; });
+  var best = parts.slice().sort(function (x, y) { return y.n - x.n; })[0];
+  var html = '<div class="day-tiles rp-tiles">' +
+    '<div class="day-tile hl"><span>Sales</span><b>' + fmtRs(rev) + '</b><em>' + (rpMode === 'day' ? '' : rpPct(rev, prevRev) + ' vs last ' + rpMode) + '</em></div>' +
+    '<div class="day-tile"><span>Orders</span><b>' + list.length + '</b><em>' + (rpMode === 'day' ? '' : rpPct(list.length, prev.length)) + '</em></div>' +
+    '<div class="day-tile"><span>Average order</span><b>' + fmtRs(Math.round(rev / list.length)) + '</b></div>' +
+    '<div class="day-tile hl"><span>Average order time</span><b>' + mClock(st.avg) + '</b><em>middle: ' + mClock(st.med) + '</em></div>' +
+    '<div class="day-tile"><span>Busiest hour</span><b>' + hLabel(st.peak) + '</b><em>' + st.hours[st.peak] + ' orders</em></div>' +
+    '<div class="day-tile"><span>Busiest part of day</span><b>' + best.p.split(' (')[0] + '</b><em>' + Math.round(best.n / list.length * 100) + '% of orders</em></div>' +
+    '<div class="day-tile"><span>First order (average)</span><b>' + mClock(avgFirst) + '</b></div>' +
+    '<div class="day-tile"><span>Last order (average)</span><b>' + mClock(avgLast) + '</b></div></div>';
+  // hourly columns
+  var hs = []; for (var h = 5; h <= 23; h++) hs.push(h);
+  var hrRev = new Array(24).fill(0); list.forEach(function (o) { hrRev[new Date(o.dateTime).getHours()] += rpRev(o); });
+  var maxN = Math.max.apply(null, st.hours);
+  html += '<div class="dash-panel"><h3>Orders by hour</h3><div class="rp-cols">' + hs.map(function (h) {
+    var n = st.hours[h];
+    return '<div class="rp-col' + (h === st.peak ? ' peak' : '') + '" title="' + hLabel(h) + ': ' + n + ' orders, ' + fmtRs(hrRev[h]) + '"><span class="rp-n">' + (n || '') + '</span><i style="height:' + (maxN ? Math.max(n ? 4 : 0, Math.round(n / maxN * 100)) : 0) + '%"></i><em>' + hLabel(h) + '</em></div>';
+  }).join('') + '</div></div>';
+  // part of day table
+  html += '<div class="dd-cols"><div class="dash-panel"><h3>By part of the day</h3><table class="rp-table"><tr><th>Part</th><th>Orders</th><th>Share</th><th>Sales</th><th>Avg order</th></tr>' +
+    parts.map(function (p) { return '<tr><td>' + p.p + '</td><td>' + p.n + '</td><td>' + Math.round(p.n / list.length * 100) + '%</td><td>' + fmtRs(p.rev) + '</td><td>' + (p.n ? fmtRs(Math.round(p.rev / p.n)) : '&ndash;') + '</td></tr>'; }).join('') + '</table></div>';
+  // heatmap weekday x hour
+  if (rpMode !== 'day') {
+    var grid = [[], [], [], [], [], [], []], mx = 0;
+    for (var i = 0; i < 7; i++) for (var j = 0; j < 24; j++) grid[i][j] = 0;
+    list.forEach(function (o) { var d = new Date(o.dateTime); var wd = (d.getDay() + 6) % 7; var v = ++grid[wd][d.getHours()]; if (v > mx) mx = v; });
+    html += '<div class="dash-panel"><h3>Busy times (day &times; hour)</h3><div class="rp-heat"><div class="rp-hrow rp-hh"><span></span>' + hs.map(function (h) { return '<span>' + (h % 3 === 0 ? hLabel(h) : '') + '</span>'; }).join('') + '</div>' +
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (dn, i) { return '<div class="rp-hrow"><span>' + dn + '</span>' + hs.map(function (h) { var v = grid[i][h]; return '<span class="rp-cell" title="' + dn + ' ' + hLabel(h) + ': ' + v + '" style="opacity:' + (v ? (0.18 + 0.82 * v / mx).toFixed(2) : 0.07) + '"></span>'; }).join('') + '</div>'; }).join('') + '</div></div>';
+  } else html += '<div class="dash-panel"><h3>What sold</h3>' + (function () { var sold = {}; list.forEach(function (o) { (o.items || []).forEach(function (i) { var x = sold[i.name] || (sold[i.name] = { q: 0, r: 0 }); x.q += i.qty; x.r += i.qty * i.price; }); }); return '<table class="rp-table"><tr><th>Item</th><th>Qty</th><th>Sales</th></tr>' + Object.keys(sold).sort(function (a, b) { return sold[b].q - sold[a].q; }).map(function (n) { return '<tr><td>' + escH(n) + '</td><td>' + sold[n].q + '</td><td>' + fmtRs(sold[n].r) + '</td></tr>'; }).join('') + '</table>'; })() + '</div>';
+  html += '</div>';
+  // detail table
+  rpRows = [];
+  if (rpMode === 'day') {
+    var sorted = list.slice().sort(function (x, y) { return new Date(x.dateTime) - new Date(y.dateTime); });
+    html += '<div class="dash-panel"><h3>Every order</h3><table class="rp-table"><tr><th>Time</th><th>Order</th><th>Type</th><th>Paid by</th><th>Items</th><th>Total</th></tr>' +
+      sorted.map(function (o) { var its = (o.items || []).map(function (i) { return i.name + ' x' + i.qty; }).join(', '); rpRows.push([tClock(o.dateTime), o.orderNumber, o.orderType || '', o.paymentMethod || '', its, rpRev(o)]); return '<tr><td><b>' + tClock(o.dateTime) + '</b></td><td>#' + escH(o.orderNumber) + '</td><td>' + escH(o.orderType || '') + '</td><td>' + escH(o.paymentMethod || '') + '</td><td>' + escH(its) + '</td><td>' + fmtRs(rpRev(o)) + '</td></tr>'; }).join('') + '</table></div>';
+    rpRows.unshift(['Time', 'Order', 'Type', 'Paid by', 'Items', 'Total']);
+  } else {
+    rpRows.push(['Date', 'Orders', 'Sales', 'Average order', 'First order', 'Last order', 'Average order time', 'Busiest hour']);
+    html += '<div class="dash-panel"><h3>Day by day</h3><table class="rp-table"><tr><th>Date</th><th>Orders</th><th>Sales</th><th>Avg order</th><th>First</th><th>Last</th><th>Avg order time</th><th>Busiest hour</th></tr>' +
+      dayRows.map(function (x) { var dl = x.d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }); rpRows.push([dl, x.n, Math.round(x.rev), Math.round(x.avgO), tClock(x.first), tClock(x.last), mClock(x.avgT), hLabel(x.peak)]); return '<tr class="rp-click" data-d="' + x.d.getTime() + '"><td><b>' + dl + '</b></td><td>' + x.n + '</td><td>' + fmtRs(x.rev) + '</td><td>' + fmtRs(Math.round(x.avgO)) + '</td><td>' + tClock(x.first) + '</td><td>' + tClock(x.last) + '</td><td>' + mClock(x.avgT) + '</td><td>' + hLabel(x.peak) + '</td></tr>'; }).join('') +
+      '<tr class="rp-tot"><td>Total / average</td><td>' + list.length + '</td><td>' + fmtRs(rev) + '</td><td>' + fmtRs(Math.round(rev / list.length)) + '</td><td>' + mClock(avgFirst) + '</td><td>' + mClock(avgLast) + '</td><td>' + mClock(st.avg) + '</td><td>' + hLabel(st.peak) + '</td></tr></table><p class="rp-hint">Tap a day to see its orders.</p></div>';
+  }
+  body.innerHTML = html;
+  Array.prototype.forEach.call(body.querySelectorAll('.rp-click'), function (tr) { tr.onclick = function () { rpMode = 'day'; rpAnchor = new Date(Number(tr.dataset.d)); renderReports(); window.scrollTo(0, 0); }; });
+}
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('#rpMode button'), function (b) { b.onclick = function () { rpMode = b.dataset.m; renderReports(); }; });
+  document.getElementById('rpPrev').onclick = function () { rpShift(-1); renderReports(); };
+  document.getElementById('rpNext').onclick = function () { rpShift(1); renderReports(); };
+  document.getElementById('rpToday').onclick = function () { rpAnchor = new Date(); renderReports(); };
+  document.getElementById('rpCsv').onclick = function () {
+    if (!rpRows.length) return;
+    var csv = rpRows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'fineapple-report-' + rpMode + '-' + new Date(rpRange()[0]).toISOString().slice(0, 10) + '.csv'; a.click();
+  };
 })();
 
 </script>
