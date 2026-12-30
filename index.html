@@ -3066,6 +3066,8 @@ function renderCalendar() {
   }
 }
 let selectedCalDay = null;
+function isComp(o) { return o.paymentMethod === 'Complimentary'; }
+function compNote(n) { return n ? '<p class="rp-hint">' + n + ' complimentary order' + (n > 1 ? 's' : '') + ' not counted here.</p>' : ''; }
 function tClock(iso) { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
 function tPart(hr) { return hr < 6 ? 'Late night' : hr < 11 ? 'Morning (6–11)' : hr < 15 ? 'Midday (11–3)' : hr < 18 ? 'Afternoon (3–6)' : hr < 23 ? 'Evening (6–11)' : 'Late night'; }
 const T_PARTS = ['Morning (6–11)', 'Midday (11–3)', 'Afternoon (3–6)', 'Evening (6–11)', 'Late night'];
@@ -3087,10 +3089,11 @@ function barsHtml(rows, max) {
 function renderDayDetail(date) {
   const el = document.getElementById('dayDetail');
   if (!el) return;
-  const list = ordersOnDate(date).slice().sort((x, y) => new Date(x.dateTime) - new Date(y.dateTime));
+  const all = ordersOnDate(date), nComp = all.filter(isComp).length;
+  const list = all.filter(o => !isComp(o)).sort((x, y) => new Date(x.dateTime) - new Date(y.dateTime));
   const title = date.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   el.style.display = '';
-  if (!list.length) { el.innerHTML = '<div class="dash-panel-header"><h3>' + title + '</h3><button class="btn-small" id="ddClose">Close</button></div><p class="empty-msg">No orders on this day.</p>'; document.getElementById('ddClose').onclick = closeDayDetail; return; }
+  if (!list.length) { el.innerHTML = '<div class="dash-panel-header"><h3>' + title + '</h3><button class="btn-small" id="ddClose">Close</button></div><p class="empty-msg">No orders on this day.</p>' + compNote(nComp); document.getElementById('ddClose').onclick = closeDayDetail; return; }
   const rev = list.reduce((s, o) => s + (o.revenue != null ? o.revenue : o.total), 0);
   const st = timingStats(list);
   const sold = {};
@@ -3111,7 +3114,7 @@ function renderDayDetail(date) {
     soldRows.map(n => '<div class="dd-sold"><span>' + escH(n) + ' &times; ' + sold[n].q + '</span><b>' + fmtRs(sold[n].r) + '</b></div>').join('') + '</div>' +
     '<div><h4 class="dd-h">Every order, in time order</h4><div class="dd-orders">' +
     list.map(o => '<div class="dd-order"><div class="dd-top"><b>' + tClock(o.dateTime) + '</b><span>#' + escH(o.orderNumber) + ' &middot; ' + escH(o.orderType || '') + ' &middot; ' + escH(o.paymentMethod || '') + '</span><b>' + fmtRs(o.revenue != null ? o.revenue : o.total) + '</b></div><div class="dd-items">' +
-      (o.items || []).map(i => escH(i.name) + ' &times; ' + i.qty).join(', ') + (o.discount ? ' &middot; discount ' + fmtRs(o.discount.amount) : '') + '</div></div>').join('') + '</div></div></div>';
+      (o.items || []).map(i => escH(i.name) + ' &times; ' + i.qty).join(', ') + (o.discount ? ' &middot; discount ' + fmtRs(o.discount.amount) : '') + '</div></div>').join('') + '</div>' + compNote(nComp) + '</div></div>';
   document.getElementById('ddClose').onclick = closeDayDetail;
 }
 function closeDayDetail() { selectedCalDay = null; var el = document.getElementById('dayDetail'); if (el) el.style.display = 'none'; renderCalendar(); }
@@ -3120,7 +3123,7 @@ function renderTiming() {
   if (!body) return;
   const days = Number(sel.value);
   const cut = days ? Date.now() - days * 864e5 : 0;
-  const list = getSavedOrders().filter(o => new Date(o.dateTime).getTime() >= cut);
+  const list = getSavedOrders().filter(o => new Date(o.dateTime).getTime() >= cut && !isComp(o));
   if (!list.length) { body.innerHTML = '<p class="empty-msg">No orders in this period yet.</p>'; return; }
   const st = timingStats(list);
   const dayCount = new Set(list.map(o => new Date(o.dateTime).toDateString())).size;
@@ -6936,7 +6939,8 @@ function rpShift(n) {
   else if (rpMode === 'week') rpAnchor.setDate(rpAnchor.getDate() + 7 * n);
   else rpAnchor = new Date(rpAnchor.getFullYear(), rpAnchor.getMonth() + n, 1);
 }
-function rpOrders(s, e) { return getSavedOrders().filter(function (o) { var t = new Date(o.dateTime); return t >= s && t < e; }); }
+function rpOrders(s, e) { return getSavedOrders().filter(function (o) { var t = new Date(o.dateTime); return t >= s && t < e && !isComp(o); }); }
+function rpCompCount(s, e) { return getSavedOrders().filter(function (o) { var t = new Date(o.dateTime); return t >= s && t < e && isComp(o); }).length; }
 function rpRev(o) { return o.revenue != null ? o.revenue : o.total; }
 function rpPct(a, b) { if (!b) return a ? '<span class="rp-up">new</span>' : '&ndash;'; var p = Math.round((a - b) / b * 100); return '<span class="' + (p >= 0 ? 'rp-up' : 'rp-down') + '">' + (p >= 0 ? '&#9650; ' : '&#9660; ') + Math.abs(p) + '%</span>'; }
 var rpRows = [];
@@ -7012,6 +7016,7 @@ function renderReports() {
       dayRows.map(function (x) { var dl = x.d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }); rpRows.push([dl, x.n, Math.round(x.rev), Math.round(x.avgO), tClock(x.first), tClock(x.last), mClock(x.avgT), hLabel(x.peak)]); return '<tr class="rp-click" data-d="' + x.d.getTime() + '"><td><b>' + dl + '</b></td><td>' + x.n + '</td><td>' + fmtRs(x.rev) + '</td><td>' + fmtRs(Math.round(x.avgO)) + '</td><td>' + tClock(x.first) + '</td><td>' + tClock(x.last) + '</td><td>' + mClock(x.avgT) + '</td><td>' + hLabel(x.peak) + '</td></tr>'; }).join('') +
       '<tr class="rp-tot"><td>Total / average</td><td>' + list.length + '</td><td>' + fmtRs(rev) + '</td><td>' + fmtRs(Math.round(rev / list.length)) + '</td><td>' + mClock(avgFirst) + '</td><td>' + mClock(avgLast) + '</td><td>' + mClock(st.avg) + '</td><td>' + hLabel(st.peak) + '</td></tr></table><p class="rp-hint">Tap a day to see its orders.</p></div>';
   }
+  html += compNote(rpCompCount(s, e));
   body.innerHTML = html;
   Array.prototype.forEach.call(body.querySelectorAll('.rp-click'), function (tr) { tr.onclick = function () { rpMode = 'day'; rpAnchor = new Date(Number(tr.dataset.d)); renderReports(); window.scrollTo(0, 0); }; });
 }
