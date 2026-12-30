@@ -1615,14 +1615,26 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 #paymentBox .comp-lbl{font-size:14px}
 #paymentBox select,#paymentBox textarea,#paymentBox input[type=text],#paymentBox input[type=number]{font-size:16px;padding:10px}
 #paymentBox .take-box{padding:14px;margin-top:12px}
-#paymentBox .take-box *{font-size:15px}
-#paymentBox .take-box button{width:44px;height:44px;font-size:22px}
+#paymentBox .take-row *{font-size:15px}
+#paymentBox .take-ctl button{width:44px;height:44px;font-size:22px}
 #paymentBox .notes-grid button{padding:16px 6px;font-size:17px}
 #paymentBox .tender-summary{font-size:17px}
 #paymentBox .receipt-actions{margin-top:16px}
 #paymentBox .receipt-actions .btn-checkout{padding:16px;font-size:17px}
 @media(max-width:760px){#paymentBox .pay-cols{grid-template-columns:1fr}#paymentBox .pay-r{position:static}}
 #paymentBox .receipt-actions .btn-small{font-size:16px;padding:16px;border-radius:12px;color:#fff}
+
+/* milk choice chips */
+.milk-row{padding:10px 0;border-top:1px solid var(--hair)}.milk-row:first-child{border-top:0}
+.milk-name{font-weight:700;font-size:15px;margin-bottom:7px}.milk-name em{font-style:normal;color:var(--text-dim);font-weight:600}
+.milk-chips{display:flex;flex-wrap:wrap;gap:7px}
+.milk-chip{border:1.5px solid var(--hair);background:#fff;color:var(--ink);border-radius:999px;padding:9px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;gap:8px;align-items:center;transition:all .15s var(--ease)}
+.milk-chip b{background:var(--ink);color:#fff;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;font-size:12px;padding:0 5px}
+.milk-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.milk-chip.on b{background:#fff;color:var(--ink)}
+.milk-chip.out{opacity:.55;border-style:dashed}.milk-chip small{font-size:10.5px;color:var(--orange);font-weight:800}
+.milk-chip.on small{color:#ffb4a0}
+
+#paymentBox .milk-chip{width:auto;height:auto;font-size:15px}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -1750,7 +1762,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
         <button class="disc-remove" id="discRemove" type="button">Remove discount</button>
       </div>
       <div class="take-box" id="milkBox" style="display:none;">
-        <div class="comp-lbl">Milk choice (free, not charged). Drinks use fresh milk unless you add one here.</div>
+        <div class="comp-lbl">Milk <small style="font-weight:500">(free). Fresh milk unless you tap another.</small></div>
         <div id="milkRows"></div>
       </div>
       <div class="take-box" id="takeBox" style="display:none;">
@@ -6473,17 +6485,25 @@ function renderMilkBox() {
   rows.innerHTML = '';
   if (!opts.length) return;
   drinks.forEach(function (c) {
+    var used = opts.reduce(function (t, x) { return t + (milkSwapCounts[c.name + '||' + x.ingredient] || 0); }, 0);
+    var fresh = Math.max(0, c.qty - used);
+    var row = document.createElement('div'); row.className = 'milk-row';
+    row.innerHTML = '<div class="milk-name">' + escH(c.name) + (c.qty > 1 ? ' <em>&times; ' + c.qty + '</em>' : '') + '</div><div class="milk-chips"></div>';
+    var chips = row.querySelector('.milk-chips');
+    var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'milk-chip' + (used === 0 ? ' on' : '');
+    fb.innerHTML = 'Fresh milk' + (c.qty > 1 ? '<b>' + fresh + '</b>' : '');
+    fb.onclick = function () { opts.forEach(function (x) { milkSwapCounts[c.name + '||' + x.ingredient] = 0; }); renderMilkBox(); };
+    chips.appendChild(fb);
     opts.forEach(function (o) {
       var k = c.name + '||' + o.ingredient, q = milkSwapCounts[k] || 0;
-      var others = opts.reduce(function (s, x) { return x === o ? s : s + (milkSwapCounts[c.name + '||' + x.ingredient] || 0); }, 0);
-      var maxQ = c.qty - others;
-      var row = document.createElement('div'); row.className = 'take-row';
-      row.innerHTML = '<span class="take-name">' + escH(c.name) + ' &times; ' + c.qty + '<small>with ' + escH(o.label) + ' (' + Math.round(ingredients[o.ingredient].baseQty) + ' ml left)</small></span>' +
-        '<span class="take-ctl"><button type="button" class="take-minus">&minus;</button><b>' + q + '</b><button type="button" class="take-plus">+</button></span>';
-      row.querySelector('.take-minus').onclick = function () { milkSwapCounts[k] = Math.max(0, q - 1); renderMilkBox(); };
-      row.querySelector('.take-plus').onclick = function () { milkSwapCounts[k] = Math.min(maxQ, q + 1); renderMilkBox(); };
-      rows.appendChild(row);
+      var others = used - q, maxQ = c.qty - others, left = Math.round(ingredients[o.ingredient].baseQty);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'milk-chip' + (q > 0 ? ' on' : '') + (left <= 0 ? ' out' : '');
+      b.title = left + ' ml left';
+      b.innerHTML = escH(o.label) + (q > 0 && c.qty > 1 ? '<b>' + q + '</b>' : '') + (left <= 0 ? '<small>out</small>' : '');
+      b.onclick = function () { milkSwapCounts[k] = q >= maxQ ? 0 : q + 1; renderMilkBox(); };
+      chips.appendChild(b);
     });
+    rows.appendChild(row);
   });
 }
 
