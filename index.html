@@ -1637,6 +1637,26 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 #paymentBox .milk-chip{width:auto;height:auto;font-size:15px}
 .rev-map{display:block;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:11px;font-weight:700;font-size:14px;text-decoration:none;margin-bottom:10px}
 
+/* coffee beans screen */
+.bn-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.bn-grid{grid-template-columns:1fr}}
+#screen-beans .dash-panel{padding:18px 20px}
+.bn-quick{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bn-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.bn-fields label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--text-dim);font-weight:600}
+.bn-fields input,.bn-fields select{font:inherit;font-size:17px;padding:11px 12px;border-radius:11px;border:1.5px solid var(--hair);color:var(--ink);background:#fff}
+.bn-fields input:focus,.bn-fields select:focus{outline:none;border-color:var(--orange)}
+.bn-calc{background:color-mix(in srgb,var(--orange) 7%,var(--sand));border-radius:14px;padding:12px 14px;margin:10px 0}
+.bn-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px}.bn-row:last-of-type{border-bottom:0}
+.bn-row b{font-size:16px}
+.bn-sugs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--text-dim)}
+.bn-sug{border:1.5px solid var(--hair);background:#fff;border-radius:99px;padding:6px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.bn-sug:hover{border-color:var(--ink)}
+.bn-stock{display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;margin:12px 0}.bn-stock b{font-size:24px}
+.bn-low{background:#C4432E;color:#fff;border-radius:14px;padding:14px 18px;font-weight:700;margin-bottom:14px}
+.bn-toast{background:#C4432E}
+#revBadge[hidden]{display:none}
+.bn-fields>label{min-width:0}.bn-fields input,.bn-fields select{min-width:0;width:100%;box-sizing:border-box}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1651,6 +1671,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
       <button class="nav-btn" data-screen="tables">Tables</button>
       <button class="nav-btn" data-screen="dashboard">Dashboard</button>
       <button class="nav-btn" data-screen="reports">Reports</button>
+      <button class="nav-btn" data-screen="beans">Coffee beans</button>
       <button class="nav-btn" data-screen="recipes">Recipes</button>
       <button class="nav-btn" data-screen="menu">Manage Menu</button>
       <button class="nav-btn" data-screen="stock">Stock</button>
@@ -1819,6 +1840,42 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
   </div>
 
   <!-- ===== DASHBOARD SCREEN ===== -->
+  <main class="screen dashboard-layout" id="screen-beans" style="display:none;">
+    <div id="bnLow" class="bn-low" hidden></div>
+    <div class="bn-grid">
+      <section class="dash-panel">
+        <h3>Sell coffee beans</h3>
+        <div class="bn-quick" id="bnQuick"></div>
+        <div class="bn-fields">
+          <label>Grams<input type="number" id="bnG" inputmode="decimal" min="0" placeholder="e.g. 200"></label>
+          <label>Price I will sell for (Rs.)<input type="number" id="bnP" inputmode="decimal" min="0" placeholder="e.g. 5000"></label>
+        </div>
+        <div id="bnCalc" class="bn-calc"></div>
+        <div class="bn-fields">
+          <label>Paid by<select id="bnPay"><option>Cash</option><option>Card</option></select></label>
+          <label>When (leave as now, or pick an earlier time today)<input type="datetime-local" id="bnWhen"></label>
+        </div>
+        <button class="btn-checkout" id="bnSell" type="button">Record this sale</button>
+        <p class="rp-hint" id="bnMsg"></p>
+      </section>
+      <section class="dash-panel">
+        <h3>Beans price and stock</h3>
+        <div class="bn-fields">
+          <label>I buy beans at (Rs. per 500 g)<input type="number" id="bnCost" inputmode="decimal" min="0"></label>
+          <label>Tell me when stock goes below (g)<input type="number" id="bnLowAt" inputmode="decimal" min="0"></label>
+        </div>
+        <div id="bnCostInfo" class="rp-hint"></div>
+        <div class="bn-stock"><span>Beans in stock now</span><b id="bnStock">0 g</b></div>
+        <div class="bn-fields">
+          <label>Fix the stock: I counted (g)<input type="number" id="bnSet" inputmode="decimal" min="0" placeholder="e.g. 1500"></label>
+          <button type="button" class="btn-small" id="bnSetBtn" style="align-self:end">Set stock</button>
+        </div>
+        <h4 class="dd-h">Bean sales</h4>
+        <div id="bnSales"></div>
+      </section>
+    </div>
+  </main>
+
   <main class="screen dashboard-layout" id="screen-reports" style="display:none;">
     <div class="rp-bar">
       <div class="rp-seg" id="rpMode"><button data-m="day">Day</button><button data-m="week">Week</button><button data-m="month">Month</button></div>
@@ -2571,7 +2628,11 @@ function formatQty(baseQty, family) {
 // Calculate a product's ingredient cost from its recipe + current ingredient costs.
 // Returns null if the product has no recipe, or { cost, complete } where
 // complete=false means one or more ingredients in the recipe have no cost set yet.
+function beanSettings() { var v = safeJSONParse(localStorage.getItem('fineapple_beans'), null); return Object.assign({ cost500: 3500, lowAt: 600 }, v || {}); }
+function beanGrams(name) { var m = /^Coffee beans \((\d+(?:\.\d+)?) g\)$/i.exec(String(name || '')); return m ? Number(m[1]) : 0; }
 function calculateProductCost(productName) {
+  var bg = beanGrams(productName);
+  if (bg) return { cost: bg * beanSettings().cost500 / 500, complete: true, estimated: false };
   const recipe = recipes[productName];
   if ((!recipe || recipe.length === 0) && (otherCosts[productName] || 0) > 0) return { cost: 0, complete: true, estimated: false, average: true };
   if (!recipe || recipe.length === 0) return null;
@@ -2714,7 +2775,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed', 'reports'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed', 'reports', 'beans'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2723,6 +2784,7 @@ function showScreen(name) {
   if (name === 'tables') renderFloorPlan();
   if (name === 'dashboard') renderDashboard();
   if (name === 'reports') renderReports();
+  if (name === 'beans') renderBeans();
   if (name === 'menu') renderMenuEditor();
   if (name === 'stock') renderStockScreen();
   if (name === 'expenses') renderExpensesScreen();
@@ -3563,6 +3625,7 @@ function deductStockForOrder(order) {
       changed = true;
     });
   });
+  order.items.forEach(item => { const g = beanGrams(item.name); if (g && ingredients['Coffee Beans']) { ingredients['Coffee Beans'].baseQty -= g * item.qty; changed = true; } });
   (order.takeaway || []).forEach(t => { if (ingredients[t.name]) { ingredients[t.name].baseQty -= t.qty; changed = true; } });
   // Milk choice: the drink was made with another milk, so give the fresh milk back and take the chosen milk instead (free, no price change)
   (order.milkSwaps || []).forEach(s => {
@@ -3573,6 +3636,7 @@ function deductStockForOrder(order) {
     changed = true;
   });
   if (changed) saveIngredients();
+  try { beanLowCheck(); } catch (e) {}
 }
 
 // ================= MANAGE MENU: RECIPE BUTTON =================
@@ -7352,6 +7416,84 @@ function renderReports() {
   updBadge();
   setTimeout(function(){check(false)},4000);
   setInterval(function(){check(false)},2*60*1000);
+})();
+
+
+// ================= COFFEE BEANS: sell by the gram =================
+function beanStock() { return ingredients['Coffee Beans'] ? ingredients['Coffee Beans'].baseQty : 0; }
+function beanLowMsg() {
+  var q = beanStock(), at = beanSettings().lowAt;
+  if (q > 0 && q >= at) return '';
+  return q <= 0 ? 'Coffee beans are OVER (' + Math.round(q) + ' g). Buy more beans.' : 'Coffee beans are running low: only ' + Math.round(q) + ' g left (alert level ' + at + ' g). Buy more beans soon.';
+}
+function beanToast(t) {
+  var d = document.createElement('div'); d.className = 'rev-toast bn-toast'; d.textContent = t; d.onclick = function () { d.remove(); showScreen('beans'); };
+  document.body.appendChild(d); setTimeout(function () { d.classList.add('in'); }, 20); setTimeout(function () { d.remove(); }, 15000);
+}
+var __beanLast = 0;
+function beanLowCheck() {
+  var m = beanLowMsg(); if (!m) return;
+  if (Date.now() - __beanLast < 20000) return; __beanLast = Date.now();
+  beanToast(m);
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Fineapple: coffee beans', { body: m }); } catch (e) {}
+}
+function bnNum(id) { var v = Number((document.getElementById(id) || {}).value); return isFinite(v) ? v : 0; }
+function bnFmt(n) { return 'Rs. ' + Math.round(n).toLocaleString(); }
+function renderBeans() {
+  var s = beanSettings(), perG = s.cost500 / 500;
+  var cEl = document.getElementById('bnCost'), lEl = document.getElementById('bnLowAt');
+  if (document.activeElement !== cEl) cEl.value = s.cost500;
+  if (document.activeElement !== lEl) lEl.value = s.lowAt;
+  document.getElementById('bnCostInfo').innerHTML = 'That is <b>' + bnFmt(perG) + ' per gram</b>, ' + bnFmt(perG * 100) + ' per 100 g, ' + bnFmt(perG * 1000) + ' per kg.';
+  var q = beanStock();
+  document.getElementById('bnStock').textContent = (q >= 1000 ? (q / 1000).toFixed(2) + ' kg' : Math.round(q) + ' g') + (q < 0 ? ' (negative: fix it below)' : '');
+  var low = document.getElementById('bnLow'), m = beanLowMsg(); low.hidden = !m; low.textContent = m;
+  var quick = document.getElementById('bnQuick');
+  if (!quick.children.length) [100, 200, 250, 500, 1000].forEach(function (g) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-small'; b.textContent = g >= 1000 ? '1 kg' : g + ' g'; b.onclick = function () { document.getElementById('bnG').value = g; renderBnCalc(); }; quick.appendChild(b); });
+  renderBnCalc();
+  var sales = getSavedOrders().filter(function (o) { return (o.items || []).some(function (i) { return beanGrams(i.name); }); }).sort(function (x, y) { return new Date(y.dateTime) - new Date(x.dateTime); });
+  var tg = 0, tr = 0, tc = 0;
+  var rows = sales.slice(0, 30).map(function (o) { var it = o.items.filter(function (i) { return beanGrams(i.name); })[0], g = beanGrams(it.name) * it.qty, c = g * perG; return '<tr><td>' + new Date(o.dateTime).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + g + ' g</td><td>' + bnFmt(o.revenue != null ? o.revenue : o.total) + '</td><td>' + bnFmt((o.revenue != null ? o.revenue : o.total) - c) + '</td></tr>'; }).join('');
+  sales.forEach(function (o) { var it = o.items.filter(function (i) { return beanGrams(i.name); })[0], g = beanGrams(it.name) * it.qty; tg += g; tr += (o.revenue != null ? o.revenue : o.total); tc += g * perG; });
+  document.getElementById('bnSales').innerHTML = sales.length ? '<table class="rp-table"><tr><th>When</th><th>Sold</th><th>Price</th><th>Profit</th></tr>' + rows + '<tr class="rp-tot"><td>All time</td><td>' + tg + ' g</td><td>' + bnFmt(tr) + '</td><td>' + bnFmt(tr - tc) + '</td></tr></table>' : '<p class="empty-msg">No bean sales yet.</p>';
+}
+function renderBnCalc() {
+  var g = bnNum('bnG'), p = bnNum('bnP'), perG = beanSettings().cost500 / 500, box = document.getElementById('bnCalc');
+  if (!(g > 0)) { box.innerHTML = '<p class="rp-hint">Type the grams to see your cost and what to charge.</p>'; return; }
+  var cost = g * perG;
+  var sug = [30, 40, 50, 60].map(function (m) { return '<button type="button" class="bn-sug" data-p="' + Math.round(cost / (1 - m / 100) / 10) * 10 + '">' + m + '% margin &rarr; ' + bnFmt(Math.round(cost / (1 - m / 100) / 10) * 10) + '</button>'; }).join('');
+  var html = '<div class="bn-row"><span>Your cost for ' + g + ' g</span><b>' + bnFmt(cost) + '</b></div>';
+  if (p > 0) {
+    var profit = p - cost, margin = profit / p * 100, mark = cost ? profit / cost * 100 : 0;
+    html += '<div class="bn-row"><span>Profit</span><b class="' + (profit >= 0 ? 'rp-up' : 'rp-down') + '">' + bnFmt(profit) + '</b></div>' +
+      '<div class="bn-row"><span>Profit margin (share of the price)</span><b class="' + (profit >= 0 ? 'rp-up' : 'rp-down') + '">' + margin.toFixed(1) + '%</b></div>' +
+      '<div class="bn-row"><span>Mark-up on your cost</span><b>' + mark.toFixed(1) + '%</b></div>' +
+      '<div class="bn-row"><span>Price per 100 g</span><b>' + bnFmt(p / g * 100) + '</b></div>';
+  }
+  html += '<div class="bn-sugs"><span>Price for a margin of:</span>' + sug + '</div>';
+  box.innerHTML = html;
+  Array.prototype.forEach.call(box.querySelectorAll('.bn-sug'), function (b) { b.onclick = function () { document.getElementById('bnP').value = b.dataset.p; renderBnCalc(); }; });
+}
+(function () {
+  ['bnG', 'bnP'].forEach(function (id) { document.getElementById(id).addEventListener('input', renderBnCalc); });
+  document.getElementById('bnCost').addEventListener('change', function () { var s = beanSettings(); s.cost500 = bnNum('bnCost') || 3500; localStorage.setItem('fineapple_beans', JSON.stringify(s)); renderBeans(); });
+  document.getElementById('bnLowAt').addEventListener('change', function () { var s = beanSettings(); s.lowAt = bnNum('bnLowAt'); localStorage.setItem('fineapple_beans', JSON.stringify(s)); renderBeans(); });
+  document.getElementById('bnSetBtn').onclick = function () {
+    var v = document.getElementById('bnSet').value; if (v === '' || !(Number(v) >= 0)) return;
+    if (!ingredients['Coffee Beans']) ingredients['Coffee Beans'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: 7, category: 'Coffee & Tea', note: '' };
+    ingredients['Coffee Beans'].baseQty = Number(v); saveIngredients(); document.getElementById('bnSet').value = ''; renderBeans();
+  };
+  document.getElementById('bnSell').onclick = function () {
+    var g = bnNum('bnG'), p = bnNum('bnP'), msg = document.getElementById('bnMsg');
+    if (!(g > 0) || !(p > 0)) { msg.textContent = 'Type both the grams and the price first.'; return; }
+    if (g > beanStock() && !confirm('Only ' + Math.round(beanStock()) + ' g in stock. Record it anyway? (Stock will go below zero. You can fix the stock on this page.)')) return;
+    var when = document.getElementById('bnWhen').value; var dt = when ? new Date(when) : new Date();
+    var order = { orderNumber: getNextOrderNumber(), dateTime: dt.toISOString(), orderType: 'Coffee beans', paymentMethod: document.getElementById('bnPay').value, items: [{ name: 'Coffee beans (' + g + ' g)', price: p, qty: 1 }], total: p, revenue: p, cash: null, beanSale: { g: g } };
+    saveOrderRecord(order); deductStockForOrder(order);
+    msg.textContent = 'Saved: ' + g + ' g for ' + bnFmt(p) + '. Stock now ' + Math.round(beanStock()) + ' g.';
+    document.getElementById('bnG').value = ''; document.getElementById('bnP').value = ''; document.getElementById('bnWhen').value = '';
+    renderBeans();
+  };
 })();
 
 </script>
