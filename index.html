@@ -7314,7 +7314,7 @@ function renderReports() {
   function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
   function unseenCount(){var sn=seen();return cache().filter(function(r){return sn.indexOf(r.id)<0}).length}
   function updBadge(){var n=unseenCount();badge.hidden=!n;badge.textContent=n>9?'9+':n;btn.classList.toggle('rev-new',n>0)}
-  function toast(t){var d=document.createElement('div');d.className='rev-toast';d.textContent=t;d.onclick=function(){d.remove();open()};document.body.appendChild(d);setTimeout(function(){d.classList.add('in')},20);setTimeout(function(){d.remove()},12000)}
+  function toast(t){try{if('Notification' in window&&Notification.permission==='granted'){var nn=new Notification('Fineapple: new Google review',{body:t,tag:'fp-review'});nn.onclick=function(){window.focus();open()}}}catch(e){}var d=document.createElement('div');d.className='rev-toast';d.textContent=t;d.onclick=function(){d.remove();open()};document.body.appendChild(d);setTimeout(function(){d.classList.add('in')},20);setTimeout(function(){d.remove()},12000)}
   function stars(n){n=Math.max(0,Math.min(5,Number(n)||0));return n?'<span class="rev-st">'+'\u2605'.repeat(n)+'<i>'+'\u2605'.repeat(5-n)+'</i></span>':''}
   function render(){
     var url=g(URL_KEY,''),list=cache(),sn=seen();
@@ -7326,7 +7326,7 @@ function renderReports() {
       h+='<div class="rev-list">'+list.map(function(r){var isNew=sn.indexOf(r.id)<0;return '<div class="rev-item'+(isNew?' new':'')+'"><div class="rev-top">'+(isNew?'<em>NEW</em>':'')+stars(r.stars)+'<span>'+esc(new Date(r.date).toLocaleString('en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'</span></div><b>'+esc(r.subject)+'</b><p>'+esc(r.text)+'</p></div>'}).join('')+'</div><button type="button" id="revRead" class="btn-small" style="margin-top:10px">Mark all as read</button>';
     }else if(url)h+='<p class="rev-help">No review emails found yet.</p>';
     body.innerHTML=h;
-    document.getElementById('revSave').onclick=function(){s(URL_KEY,document.getElementById('revUrl').value.trim());check(true)};
+    document.getElementById('revSave').onclick=function(){s(URL_KEY,document.getElementById('revUrl').value.trim());try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}check(true)};
     document.getElementById('revNow').onclick=function(){check(true)};
     var rd=document.getElementById('revRead');if(rd)rd.onclick=function(){s(SEEN_KEY,JSON.stringify(cache().map(function(r){return r.id})));updBadge();render()};
   }
@@ -7351,7 +7351,7 @@ function renderReports() {
   document.getElementById('revClose').onclick=close;
   updBadge();
   setTimeout(function(){check(false)},4000);
-  setInterval(function(){check(false)},5*60*1000);
+  setInterval(function(){check(false)},2*60*1000);
 })();
 
 </script>
