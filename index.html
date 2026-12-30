@@ -1635,6 +1635,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .milk-chip.on small{color:#ffb4a0}
 
 #paymentBox .milk-chip{width:auto;height:auto;font-size:15px}
+.rev-map{display:block;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:11px;font-weight:700;font-size:14px;text-decoration:none;margin-bottom:10px}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -7319,6 +7320,7 @@ function renderReports() {
     var url=g(URL_KEY,''),list=cache(),sn=seen();
     var h='';
     if(!url){h+='<p class="rev-help">Connect your review feed to get a bell and a pop-up when Google tells you about a new review. Paste your feed link below. (Steps: the Fineapple-reviews-setup file I sent you.)</p>'}
+    h+='<a class="rev-map" href="https://maps.app.goo.gl/qprcY6gddcRt2oEW9" target="_blank" rel="noopener">Open Fineapple on Google Maps &rarr;</a>';
     h+='<div class="rev-url"><input id="revUrl" placeholder="Paste your review feed link" value="'+esc(url)+'"><button type="button" id="revSave" class="btn-small">Save</button><button type="button" id="revNow" class="btn-small">Check now</button></div><div id="revMsg" class="rev-msg"></div>';
     if(list.length){
       h+='<div class="rev-list">'+list.map(function(r){var isNew=sn.indexOf(r.id)<0;return '<div class="rev-item'+(isNew?' new':'')+'"><div class="rev-top">'+(isNew?'<em>NEW</em>':'')+stars(r.stars)+'<span>'+esc(new Date(r.date).toLocaleString('en-US',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'</span></div><b>'+esc(r.subject)+'</b><p>'+esc(r.text)+'</p></div>'}).join('')+'</div><button type="button" id="revRead" class="btn-small" style="margin-top:10px">Mark all as read</button>';
