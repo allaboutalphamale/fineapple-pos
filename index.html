@@ -6803,7 +6803,7 @@ function renderBatchProfit() {
   var box = document.getElementById('batchProfit'); if (!box) return;
   var f = function (v) { return 'Rs. ' + Math.round(v); };
   var used = {};
-  Object.keys(menu).forEach(function (c) { menu[c].forEach(function (it) { (recipes[it.name] || []).forEach(function (l) { if (batchRecipes[l.ingredient] && ingredients[l.ingredient]) { (used[l.ingredient] = used[l.ingredient] || {})[it.name] = { amt: l.amount, price: it.price }; } }); }); });
+  Object.keys(menu).forEach(function (c) { if (/cocktail|alcohol/i.test(c)) return; menu[c].forEach(function (it) { (recipes[it.name] || []).forEach(function (l) { if (batchRecipes[l.ingredient] && ingredients[l.ingredient]) { (used[l.ingredient] = used[l.ingredient] || {})[it.name] = { amt: l.amount, price: it.price }; } }); }); });
   var batches = Object.keys(used).map(function (n) {
     var logs = batchLog.filter(function (b) { return b.output === n; });
     if (!logs.length) return null;
