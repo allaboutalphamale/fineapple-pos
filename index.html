@@ -7728,8 +7728,8 @@ function renderStockCheck() {
   inUse['Coffee Beans'] = 1;
   var names = Object.keys(ingredients).filter(function (n) { return inUse[n]; }).sort();
   var u = function (n) { return ingredients[n].baseUnit || ''; }, f = function (v) { return Math.round(v).toLocaleString(); };
-  var pri = ['Coffee Beans', 'Milk', 'Coco Fresh Coconut Milk Powder (300 g)'];
-  names.sort(function (x, y) { var cx = counts[x] ? 0 : 1, cy = counts[y] ? 0 : 1; if (cx !== cy) return cx - cy; var px = pri.indexOf(x) < 0 ? 9 : pri.indexOf(x), py = pri.indexOf(y) < 0 ? 9 : pri.indexOf(y); return px - py || (x < y ? -1 : 1); });
+  var pri = function (n) { return n === 'Coffee Beans' ? 0 : n === 'Milk' ? 1 : /coconut milk powder/i.test(n) ? 2 : 9; };
+  names.sort(function (x, y) { var cx = counts[x] ? 0 : 1, cy = counts[y] ? 0 : 1; if (cx !== cy) return cx - cy; return pri(x) - pri(y) || (x < y ? -1 : 1); });
   var nCounted = names.filter(function (n) { return counts[n]; }).length;
   var rows = names.map(function (n, idx) {
     var c0 = counts[n], c = c0 || { qty: 0, at: '2000-01-01T00:00:00Z', d1: true }, pos = ingredients[n].baseQty, m = stockMovement(n, c.at), exp = m ? c.qty + m.bought + m.made - m.sold - m.batch + m.adj : null, diff = m ? pos - exp : null;
