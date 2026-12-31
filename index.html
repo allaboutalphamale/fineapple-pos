@@ -1702,6 +1702,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .sc-table tr.sc-bad{background:#FBEAE6}
 .sc-in{display:flex;gap:6px}.sc-in input{width:90px;font:inherit;font-size:13px;padding:6px 8px;border:1.5px solid var(--hair);border-radius:8px}
 
+.sr-ok{background:color-mix(in srgb,var(--leaf) 14%,#fff);color:var(--leaf);font-weight:700;border-radius:12px;padding:14px 16px}
+.sr-warn{font-weight:800;color:#C4432E;margin:4px 0 8px}
+.sr-table td,.sr-table th{font-size:14px}.sr-mm{padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -6011,6 +6015,7 @@ function openDayDialog(msg) {
       shifts.push({ id: Date.now().toString(), openedAt: t0, openingFloat: Number(v), closedAt: null });
       saveShifts(); ov.remove(); refreshDayChip();
       if (document.getElementById('screen-day').style.display !== 'none') renderDayScreen();
+      setTimeout(function () { try { showStockReport('open'); } catch (e) { console.error(e); } }, 250);
     };
   }
   step1();
@@ -6092,6 +6097,7 @@ function closeDayDialog() {
     try { downloadBackup('day-close'); } catch (e) { console.error(e); }
     if (document.getElementById('screen-day').style.display !== 'none') renderDayScreen();
     openDayDialog('Day closed at ' + dayTime(sh.closedAt) + '. Cash counted ' + rsD(sh.countedCash) + (Math.abs(sh.difference) < 1 ? ' (matches).' : ' (' + (sh.difference > 0 ? 'over ' : 'short ') + rsD(Math.abs(sh.difference)) + ').') + ' Backup file saved to your Downloads. Start a new day when you open again.');
+    setTimeout(function () { try { showStockReport('close'); } catch (e) { console.error(e); } }, 400);
   };
 }
 
@@ -7739,10 +7745,13 @@ function renderStockCheck() {
       '<td>' + (m ? '+' + f(m.bought + m.made) : '') + '</td><td>' + (m ? '&minus;' + f(m.sold + m.batch - m.adj) : '') + '</td>' +
       '<td>' + (m ? '<b>' + f(exp) + '</b>' : '') + '</td><td><b>' + f(pos) + ' ' + u(n) + '</b></td>' +
       '<td>' + (m ? (bad ? '<b style="color:#C4432E">' + (diff > 0 ? '+' : '') + f(diff) + ' off</b>' + (c0 ? '' : '<br><button type="button" class="btn-small sc-use" data-n="' + escH(n) + '" data-v="' + Math.round(Math.max(0, exp)) + '">Use records (' + f(Math.max(0, exp)) + ')</button>') : '<span style="color:var(--leaf)">matches</span>') : '') + '</td>' +
+      '<td class="sc-in"><input type="number" min="0" class="sc-min" data-n="' + escH(n) + '" value="' + (minOf(n) ? Math.round(minOf(n).min) : '') + '" placeholder="min" title="Tell me when it goes below this"></td>' +
       '<td class="sc-in"><input type="number" min="0" inputmode="decimal" placeholder="real ' + u(n) + '" data-n="' + escH(n) + '"><button type="button" class="btn-small sc-save" data-n="' + escH(n) + '">Save count</button></td></tr>';
   }).join('');
-  box.innerHTML = '<p class="rp-hint">How it works: count an item once and type it in. From then on the POS works out what should be left (your count + what you bought and made, minus what sales, batches and waste used) and shows it next to what the POS holds. Red = they do not match, so something was missed or a stock number was changed by hand. Saving a count also sets the POS stock to it. Items you have not counted are checked from your very first bill; if you already had stock before that bill, count it instead.</p>' +
-    '<div class="sc-wrap"><table class="rp-table sc-table"><tr><th>Item</th><th>Last count</th><th>In</th><th>Out</th><th>Should be</th><th>POS says</th><th>Check</th><th>Count it now</th></tr>' + rows + '</table></div>';
+  box.innerHTML = '<p><button type="button" class="btn-small" id="scList">Show buying list now</button></p><p class="rp-hint">How it works: count an item once and type it in. From then on the POS works out what should be left (your count + what you bought and made, minus what sales, batches and waste used) and shows it next to what the POS holds. Red = they do not match, so something was missed or a stock number was changed by hand. Saving a count also sets the POS stock to it. Items you have not counted are checked from your very first bill; if you already had stock before that bill, count it instead.</p>' +
+    '<div class="sc-wrap"><table class="rp-table sc-table"><tr><th>Item</th><th>Last count</th><th>In</th><th>Out</th><th>Should be</th><th>POS says</th><th>Check</th><th>Minimum</th><th>Count it now</th></tr>' + rows + '</table></div>';
+  var sl = document.getElementById('scList'); if (sl) sl.onclick = function () { showStockReport('now'); };
+  box.querySelectorAll('.sc-min').forEach(function (inp) { inp.onchange = function () { var mset = minSettings(), n = inp.dataset.n, pk = (mset[n] || {}).pack || 0; if (inp.value === '') delete mset[n]; else mset[n] = { min: Number(inp.value), pack: pk }; localStorage.setItem(MINS_KEY, JSON.stringify(mset)); }; });
   box.querySelectorAll('.sc-use').forEach(function (b) { b.onclick = function () { var n = b.dataset.n; if (!confirm('Set ' + n + ' to ' + b.dataset.v + ' ' + (ingredients[n].baseUnit || '') + ' (what your bills and sales say)? Only do this if there was no stock before your first bill.')) return; ingredients[n].baseQty = Number(b.dataset.v); saveIngredients(); renderStockScreen(); }; });
   box.querySelectorAll('.sc-save').forEach(function (b) {
     b.onclick = function () {
@@ -7752,6 +7761,63 @@ function renderStockCheck() {
       ingredients[n].baseQty = Number(v); saveIngredients(); renderStockScreen();
     };
   });
+}
+
+
+// ================= MINIMUM STOCK, OPENING / CLOSING STOCK REPORT, SHOPPING LIST =================
+var MINS_KEY = 'fineapple_minimums';
+function minSettings() { var m = safeJSONParse(localStorage.getItem(MINS_KEY), {}); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
+function minOf(n) {
+  var m = minSettings()[n], ing = ingredients[n]; if (!ing) return null;
+  if (m && m.min != null && m.min !== '') return { min: Number(m.min), pack: Number(m.pack) || 0 };
+  if (n === 'Coffee Beans') return { min: beanSettings().lowAt, pack: 500 };
+  if (ing.minLevel != null) return { min: ing.minLevel, pack: 0 };
+  return null;
+}
+function stockAlerts() {
+  var out = [], since = new Date(Date.now() - 7 * 86400000).toISOString();
+  Object.keys(ingredients).forEach(function (n) {
+    var mo = minOf(n); if (!mo) return;
+    var have = ingredients[n].baseQty;
+    if (have >= mo.min) return;
+    var mv = stockMovement(n, since), perDay = (mv.sold + mv.batch) / 7;
+    var target = mo.min + perDay, need = Math.max(0, target - have);
+    var packs = mo.pack ? Math.ceil(need / mo.pack) : 0, buy = mo.pack ? packs * mo.pack : Math.ceil(need / 10) * 10;
+    out.push({ name: n, have: have, min: mo.min, unit: ingredients[n].baseUnit || '', perDay: perDay, buy: buy, packs: packs, pack: mo.pack });
+  });
+  return out.sort(function (x, y) { return (x.have / x.min) - (y.have / y.min); });
+}
+function stockMismatches() {
+  var counts = stockCounts(), out = [];
+  Object.keys(counts).forEach(function (n) {
+    if (!ingredients[n]) return; var c = counts[n], m = stockMovement(n, c.at), exp = c.qty + m.bought + m.made - m.sold - m.batch + m.adj, diff = ingredients[n].baseQty - exp;
+    if (Math.abs(diff) > Math.max(5, 0.03 * Math.max(c.qty, exp, 1))) out.push({ name: n, exp: exp, have: ingredients[n].baseQty, diff: diff, unit: ingredients[n].baseUnit || '' });
+  });
+  return out;
+}
+function buyListText(al) {
+  return 'Fineapple buying list, ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '\n\n' + al.map(function (x) { return '- ' + x.name + ': buy ' + (x.pack ? x.packs + ' x ' + Math.round(x.pack) + ' ' + x.unit + ' (' + Math.round(x.buy) + ' ' + x.unit + ')' : Math.round(x.buy) + ' ' + x.unit) + '   (have ' + Math.round(x.have) + ', minimum ' + Math.round(x.min) + ')'; }).join('\n');
+}
+function showStockReport(kind) {
+  var al = stockAlerts(), mm = stockMismatches();
+  var old = document.getElementById('stockReport'); if (old) old.remove();
+  var ov = document.createElement('div'); ov.id = 'stockReport'; ov.className = 'rc-overlay'; ov.style.zIndex = 9998;
+  var f = function (v) { return Math.round(v).toLocaleString(); };
+  var title = kind === 'open' ? 'Opening stock check' : kind === 'close' ? 'Closing stock check and buying list for tomorrow' : 'Stock check and buying list';
+  var body = '';
+  if (!al.length) body += '<div class="sr-ok">Everything is above its minimum. Nothing to buy.</div>';
+  else body += '<div class="sr-warn">' + al.length + ' item' + (al.length > 1 ? 's' : '') + ' below the minimum:</div><table class="rp-table sr-table"><tr><th>Item</th><th>Have</th><th>Minimum</th><th>' + (kind === 'open' ? 'Buy today' : 'Buy for tomorrow') + '</th></tr>' + al.map(function (x) {
+    return '<tr><td><b>' + escH(x.name) + '</b></td><td style="color:#C4432E"><b>' + f(x.have) + ' ' + escH(x.unit) + '</b></td><td>' + f(x.min) + '</td><td><b>' + (x.pack ? x.packs + ' &times; ' + f(x.pack) + ' ' + escH(x.unit) : f(x.buy) + ' ' + escH(x.unit)) + '</b></td></tr>';
+  }).join('') + '</table><p class="rp-hint">Buy amount = enough to be back above the minimum plus what you use in a day (from the last 7 days).</p>';
+  if (mm.length) body += '<div class="sr-warn" style="margin-top:12px">These do not match your bills and sales. Count them:</div>' + mm.map(function (x) { return '<div class="sr-mm"><b>' + escH(x.name) + '</b>: POS says ' + f(x.have) + ' ' + escH(x.unit) + ', records say ' + f(x.exp) + ' (' + (x.diff > 0 ? '+' : '') + f(x.diff) + ')</div>'; }).join('') + '<p class="rp-hint">Open Stock, Stock check, and type the real count.</p>';
+  ov.innerHTML = '<div class="rc-modal day-modal"><div class="rc-modal-head"><h3>' + title + '</h3><button class="rc-x" id="srX">Close</button></div>' + body +
+    '<div class="day-btns" style="gap:8px;display:flex;flex-wrap:wrap;margin-top:12px">' + (al.length ? '<button class="day-primary" id="srCopy">Copy buying list</button><button class="btn-small" id="srSave">Download list</button>' : '') + '<button class="btn-small" id="srOk">OK</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#srX').onclick = ov.querySelector('#srOk').onclick = function () { ov.remove(); };
+  var cp = ov.querySelector('#srCopy'); if (cp) cp.onclick = function () { var t = buyListText(al); try { navigator.clipboard.writeText(t); cp.textContent = 'Copied'; } catch (e) { prompt('Copy this list:', t); } };
+  var sv = ov.querySelector('#srSave'); if (sv) sv.onclick = function () { var bl = new Blob([buyListText(al)], { type: 'text/plain' }), a2 = document.createElement('a'); a2.href = URL.createObjectURL(bl); a2.download = 'Fineapple-buying-list.txt'; a2.click(); };
+  if (al.length) localStorage.setItem('fineapple_buylist', JSON.stringify({ at: new Date().toISOString(), items: al }));
+  try { if (al.length && 'Notification' in window && Notification.permission === 'granted') new Notification('Fineapple: ' + (kind === 'open' ? 'buy today' : 'buy for tomorrow'), { body: al.map(function (x) { return x.name; }).join(', ') }); } catch (e) {}
 }
 
 </script>
