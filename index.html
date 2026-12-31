@@ -1722,6 +1722,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .so-milk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0 16px}.so-milk b{display:block}.so-milk span{display:block;font-size:13px;color:var(--text-dim);margin:2px 0 6px}
 .rp-kpi small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
 
+.so-pick{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.so-pick input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--hair);background:var(--sand)}
+.so-chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0;max-height:130px;overflow:auto}
+.so-chip{border:1.5px solid var(--hair);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.so-chip small{color:var(--text-dim);margin-left:3px}
+.so-chip.on{background:var(--ink);border-color:var(--ink);color:#fff}.so-chip.on small{color:#ffffffb0}
+.so-pick-act{font-size:12.5px;color:var(--text-dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.so-chart-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}.so-chart-head h3{margin:0}
+.so-svg{width:100%;height:auto;margin-top:6px}
+.so-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:13px}.so-legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.so-pbar{display:grid;grid-template-columns:200px 1fr 130px;gap:12px;align-items:center;padding:6px 0;font-size:13.5px}
+.so-pn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.so-pt{display:flex;height:16px;background:var(--sand);border-radius:99px;overflow:hidden}.so-c{background:#A98C6E}.so-pv{text-align:right;font-weight:700}.so-pv small{font-weight:500;color:var(--text-dim)}
+@media(max-width:800px){.so-pbar{grid-template-columns:110px 1fr 100px}}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -7902,8 +7916,9 @@ function openTableColors() {
 }
 
 
-// ================= SALES HISTORY: how many of each thing sold, and which milk =================
-var soR = 'today', soRows = [];
+// ================= SALES HISTORY: how many of each thing sold, charts, cost and profit =================
+var soR = 'today', soRows = [], soSel = {}, soQ = '', soMetric = 'qty';
+var SO_COLORS = ['#E8734A', '#2E8B8B', '#8E5BD6', '#E0A526', '#D6457A', '#3F7BD6', '#4A7C59', '#8C6A4A', '#12A4A4', '#B8462E', '#6C7A89', '#A3C644'];
 function soBounds() {
   var now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), day = 86400000, from, to = new Date(d0.getTime() + day);
   if (soR === 'today') from = d0;
@@ -7915,8 +7930,15 @@ function soBounds() {
   else from = new Date(2000, 0, 1);
   return { from: from, to: to, len: Math.max(1, Math.round((to - from) / day)) };
 }
-function soStats(from, to, cat) {
-  var s = { items: {}, orders: 0, qty: 0, rev: 0, comp: 0, days: {}, milk: { total: 0, fresh: 0, alt: {}, perDrink: {} } };
+function soUnitCost(name) { var c = calculateProductCost(name); return c ? c.cost + (otherCosts[name] || 0) : null; }
+function soBucket(d, mode) {
+  if (mode === 'hour') return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + ' ' + d.getHours();
+  if (mode === 'week') { var m = getMondayOfWeek(d); return m.getFullYear() + '-' + (m.getMonth() + 1) + '-' + m.getDate(); }
+  if (mode === 'month') return d.getFullYear() + '-' + (d.getMonth() + 1);
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function soStats(from, to, cat, mode) {
+  var s = { items: {}, orders: 0, qty: 0, rev: 0, cost: 0, comp: 0, days: {}, series: {}, milk: { total: 0, fresh: 0, alt: {}, perDrink: {} } };
   var catOf = {}; Object.keys(menu).forEach(function (c) { menu[c].forEach(function (i) { catOf[i.name] = c; }); });
   getSavedOrders().forEach(function (o) {
     var d = new Date(o.dateTime); if (d < from || d >= to) return;
@@ -7924,9 +7946,12 @@ function soStats(from, to, cat) {
     (o.items || []).forEach(function (i) {
       var c = catOf[i.name] || (beanGrams(i.name) ? 'Coffee beans' : 'Other'); if (cat && c !== cat) return;
       if (isComp) { s.comp += i.qty; return; }
-      var it = s.items[i.name] = s.items[i.name] || { name: i.name, cat: c, qty: 0, rev: 0 };
-      it.qty += i.qty; it.rev += i.price * i.qty * ratio; s.qty += i.qty; s.rev += i.price * i.qty * ratio; counted = true;
+      var uc = soUnitCost(i.name), rev = i.price * i.qty * ratio, cost = uc == null ? 0 : uc * i.qty;
+      var it = s.items[i.name] = s.items[i.name] || { name: i.name, cat: c, qty: 0, rev: 0, cost: 0, hasCost: uc != null };
+      it.qty += i.qty; it.rev += rev; it.cost += cost; s.qty += i.qty; s.rev += rev; s.cost += cost; counted = true;
       var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); s.days[k] = (s.days[k] || 0) + i.qty;
+      var bk = soBucket(d, mode), sr = s.series[i.name] = s.series[i.name] || {}, cell = sr[bk] = sr[bk] || { qty: 0, rev: 0, profit: 0 };
+      cell.qty += i.qty; cell.rev += rev; cell.profit += rev - cost;
       var ma = milkLineAmount(i.name);
       if (ma > 0) { s.milk.total += i.qty; var pd = s.milk.perDrink[i.name] = s.milk.perDrink[i.name] || { total: 0, alt: {} }; pd.total += i.qty; }
     });
@@ -7936,25 +7961,73 @@ function soStats(from, to, cat) {
   var altTot = 0; Object.keys(s.milk.alt).forEach(function (k) { altTot += s.milk.alt[k]; }); s.milk.fresh = Math.max(0, s.milk.total - altTot);
   return s;
 }
+function soLabels(B, mode) {
+  var out = [], d = new Date(B.from), end = B.to, mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (mode === 'hour') { for (var h = 6; h <= 23; h++) out.push({ key: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + ' ' + h, label: hLabel(h) }); return out; }
+  if (mode === 'week') { d = getMondayOfWeek(d); while (d < end) { out.push({ key: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), label: d.getDate() + ' ' + mn[d.getMonth()] }); d = new Date(d.getTime() + 7 * 86400000); } return out; }
+  if (mode === 'month') { d = new Date(d.getFullYear(), d.getMonth(), 1); while (d < end) { out.push({ key: d.getFullYear() + '-' + (d.getMonth() + 1), label: mn[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2) }); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); } return out; }
+  while (d < end) { out.push({ key: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), label: d.getDate() + ' ' + mn[d.getMonth()] }); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); }
+  return out;
+}
+function soLineChart(labels, series, fmt) {
+  var W = 900, H = 300, L = 54, R = 14, T = 14, Bm = 34, pw = W - L - R, ph = H - T - Bm, mx = 0;
+  series.forEach(function (s) { s.vals.forEach(function (v) { if (v > mx) mx = v; }); });
+  if (!mx) return '<p class="empty-msg">No sales to chart in this period.</p>';
+  var step = Math.pow(10, Math.floor(Math.log10(mx))), nice = [1, 2, 2.5, 4, 5, 8, 10].map(function (m) { return m * step; }).filter(function (v) { return v >= mx; })[0] || mx; mx = Math.max(nice, 4);
+  var n = labels.length, xs = function (i) { return L + (n <= 1 ? pw / 2 : i * pw / (n - 1)); }, ys = function (v) { return T + ph - v / mx * ph; };
+  var g = '';
+  for (var k = 0; k <= 4; k++) { var v = mx * k / 4, y = ys(v); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0001"/><text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#777">' + fmt(v) + '</text>'; }
+  var every = Math.ceil(n / 12);
+  labels.forEach(function (lb, i) { if (i % every === 0) g += '<text x="' + xs(i) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" fill="#777">' + escH(lb.label) + '</text>'; });
+  series.forEach(function (s) {
+    var pts = s.vals.map(function (v, i) { return xs(i) + ',' + ys(v); });
+    if (n > 1) g += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="' + pts.join(' ') + '"/>';
+    s.vals.forEach(function (v, i) { g += '<circle cx="' + xs(i) + '" cy="' + ys(v) + '" r="' + (n > 40 ? 2.2 : 3.6) + '" fill="' + s.color + '"><title>' + escH(s.name) + ', ' + escH(labels[i].label) + ': ' + fmt(v) + '</title></circle>'; });
+  });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="so-svg">' + g + '</svg>';
+}
 function renderSold() {
   var body = document.getElementById('soBody'); if (!body) return;
   var cs = document.getElementById('soCat'); if (cs.options.length <= 1) { Object.keys(menu).forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c; cs.appendChild(o); }); var co = document.createElement('option'); co.value = 'Coffee beans'; co.textContent = 'Coffee beans'; cs.appendChild(co); }
   document.querySelectorAll('#soRange button').forEach(function (b) { b.classList.toggle('on', b.dataset.r === soR); });
   document.getElementById('soCustom').style.display = soR === 'custom' ? '' : 'none';
-  var B = soBounds(), cat = cs.value, S = soStats(B.from, B.to, cat), P = null;
-  if (soR !== 'all' && soR !== 'custom') { var span = B.to - B.from; P = soStats(new Date(B.from - span), B.from, cat); }
-  var f = function (v) { return Math.round(v).toLocaleString(); }, pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; };
-  var list = Object.keys(S.items).map(function (k) { return S.items[k]; }).sort(function (x, y) { return y.qty - x.qty; });
+  var B = soBounds(), cat = cs.value, mode = B.len <= 1 ? 'hour' : B.len <= 45 ? 'day' : B.len <= 200 ? 'week' : 'month';
+  if (soR === 'all') { var first = null; getSavedOrders().forEach(function (o) { var d = new Date(o.dateTime); if (!first || d < first) first = d; }); if (first) { B.from = new Date(first.getFullYear(), first.getMonth(), first.getDate()); B.len = Math.max(1, Math.round((B.to - B.from) / 86400000)); mode = B.len <= 45 ? 'day' : B.len <= 200 ? 'week' : 'month'; } }
+  var S = soStats(B.from, B.to, cat, mode), P = null;
+  if (soR !== 'all' && soR !== 'custom') { var span = B.to - B.from; P = soStats(new Date(B.from - span), B.from, cat, 'day'); }
+  var f = function (v) { return Math.round(v).toLocaleString(); }, rs = function (v) { return 'Rs. ' + f(v); }, pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; };
+  var all = Object.keys(S.items).map(function (k) { return S.items[k]; }).sort(function (x, y) { return y.qty - x.qty; });
+  var picked = Object.keys(soSel).filter(function (k) { return soSel[k]; }), q = soQ.trim().toLowerCase();
+  var list = picked.length ? all.filter(function (r) { return soSel[r.name]; }) : all;
   soRows = list;
+  var tq = 0, tr = 0, tc = 0; list.forEach(function (r) { tq += r.qty; tr += r.rev; tc += r.cost; });
   var days = Object.keys(S.days).length, mx = list.length ? list[0].qty : 1;
-  var html = '<div class="day-tiles rp-tiles"><div class="day-tile"><span>Items sold</span><b>' + f(S.qty) + '</b>' + (P ? '<em>before: ' + f(P.qty) + '</em>' : '') + '</div><div class="day-tile"><span>Orders</span><b>' + f(S.orders) + '</b>' + (P ? '<em>before: ' + f(P.orders) + '</em>' : '') + '</div><div class="day-tile"><span>Sales</span><b>Rs. ' + f(S.rev) + '</b>' + (P ? '<em>before: Rs. ' + f(P.rev) + '</em>' : '') + '</div><div class="day-tile"><span>Items per day</span><b>' + (days ? (S.qty / days).toFixed(1) : '0') + '</b><em>over ' + days + ' day' + (days === 1 ? '' : 's') + ' with sales</em></div></div>';
+  var html = '<div class="so-pick"><input type="search" id="soSearch" placeholder="Search a drink or item, then tap it to select (you can select several)" value="' + escH(soQ) + '">' +
+    '<div class="so-chips">' + all.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) >= 0; }).map(function (r) { return '<button type="button" class="so-chip' + (soSel[r.name] ? ' on' : '') + '" data-n="' + escH(r.name) + '">' + escH(r.name) + ' <small>' + r.qty + '</small></button>'; }).join('') + '</div>' +
+    '<div class="so-pick-act">' + (picked.length ? 'Showing ' + picked.length + ' selected. ' : 'Nothing selected: showing everything. ') + '<button type="button" class="btn-small" id="soClear">Clear selection</button> <button type="button" class="btn-small" id="soTop5">Select top 5</button></div></div>';
+  html += '<div class="day-tiles rp-tiles"><div class="day-tile"><span>Items sold</span><b>' + f(tq) + '</b>' + (P && !picked.length ? '<em>before: ' + f(P.qty) + '</em>' : '') + '</div><div class="day-tile"><span>Sales</span><b>' + rs(tr) + '</b>' + (P && !picked.length ? '<em>before: ' + rs(P.rev) + '</em>' : '') + '</div><div class="day-tile"><span>Cost of what sold</span><b>' + rs(tc) + '</b></div><div class="day-tile hl"><span>Profit</span><b>' + rs(tr - tc) + '</b><em>' + pct(tr - tc, tr) + ' of sales</em></div><div class="day-tile"><span>Items per day</span><b>' + (days ? (tq / days).toFixed(1) : '0') + '</b><em>over ' + days + ' day' + (days === 1 ? '' : 's') + ' with sales</em></div></div>';
   if (S.comp) html += '<p class="rp-hint">' + S.comp + ' complimentary item' + (S.comp > 1 ? 's' : '') + ' are not counted.</p>';
-  html += '<div class="dash-panel"><h3>What sold, most to least</h3>' + (list.length ? '<table class="rp-table"><tr><th>Item</th><th>Category</th><th>Sold</th><th></th><th>Sales</th><th>Share</th>' + (P ? '<th>Before</th>' : '') + '</tr>' + list.map(function (r) {
-    var pb = P && P.items[r.name] ? P.items[r.name].qty : 0, dl = P ? (r.qty - pb) : 0;
-    return '<tr><td><b>' + escH(r.name) + '</b></td><td class="h-time">' + escH(r.cat) + '</td><td><b>' + r.qty + '</b></td><td style="width:26%"><div class="rp-bar-in"><i style="width:' + Math.round(r.qty / mx * 100) + '%"></i></div></td><td>Rs. ' + f(r.rev) + '</td><td>' + pct(r.qty, S.qty) + '</td>' + (P ? '<td>' + pb + ' <small style="color:' + (dl >= 0 ? 'var(--leaf)' : '#C4432E') + '">' + (dl >= 0 ? '+' : '') + dl + '</small></td>' : '') + '</tr>';
-  }).join('') + '<tr class="rp-tot"><td>Total</td><td></td><td>' + f(S.qty) + '</td><td></td><td>Rs. ' + f(S.rev) + '</td><td></td>' + (P ? '<td>' + f(P.qty) + '</td>' : '') + '</tr></table>' : '<p class="empty-msg">Nothing sold in this period.</p>') + '</div>';
+  // chart
+  var labels = soLabels(B, mode), chartItems = picked.length ? list : all.slice(0, 5);
+  var fmt = soMetric === 'qty' ? function (v) { return f(v); } : function (v) { return v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : f(v); };
+  var series = chartItems.map(function (r, i) { return { name: r.name, color: SO_COLORS[i % SO_COLORS.length], vals: labels.map(function (lb) { var c = (S.series[r.name] || {})[lb.key]; return c ? c[soMetric] : 0; }) }; });
+  html += '<div class="dash-panel"><div class="so-chart-head"><h3>Sales over time' + (picked.length ? '' : ' (top 5 items)') + '</h3><div class="rp-seg" id="soMetric"><button data-m="qty" class="' + (soMetric === 'qty' ? 'on' : '') + '">How many</button><button data-m="rev" class="' + (soMetric === 'rev' ? 'on' : '') + '">Sales Rs</button><button data-m="profit" class="' + (soMetric === 'profit' ? 'on' : '') + '">Profit Rs</button></div></div>' +
+    '<p class="rp-hint">' + (mode === 'hour' ? 'By hour of the day.' : mode === 'day' ? 'Each dot is one day.' : mode === 'week' ? 'Each dot is one week.' : 'Each dot is one month.') + ' Point at a dot to see the number.</p>' + soLineChart(labels, series, fmt) +
+    '<div class="so-legend">' + series.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + escH(s.name) + '</span>'; }).join('') + '</div></div>';
+  // profit bars
+  var pm = 0; list.forEach(function (r) { if (r.rev > pm) pm = r.rev; });
+  var byProfit = list.slice().sort(function (x, y) { return (y.rev - y.cost) - (x.rev - x.cost); });
+  html += '<div class="dash-panel"><h3>Cost and profit of each product</h3><p class="rp-hint">Each bar is the sales. Brown part = what it cost to make, colour part = your profit.</p>' + (byProfit.length ? byProfit.map(function (r, i) {
+    var cw = pm ? r.cost / pm * 100 : 0, pw2 = pm ? Math.max(0, r.rev - r.cost) / pm * 100 : 0, neg = r.rev - r.cost < 0, col = SO_COLORS[list.indexOf(r) % SO_COLORS.length];
+    return '<div class="so-pbar"><span class="so-pn">' + escH(r.name) + '</span><div class="so-pt"><i class="so-c" style="width:' + cw + '%"></i><i class="so-p" style="width:' + pw2 + '%;background:' + (neg ? '#C4432E' : col) + '"></i></div><span class="so-pv">' + rs(r.rev - r.cost) + ' <small>(' + pct(r.rev - r.cost, r.rev) + ')</small></span></div>';
+  }).join('') : '<p class="empty-msg">Nothing sold.</p>') + '</div>';
+  // table
+  html += '<div class="dash-panel"><h3>What sold, most to least</h3>' + (list.length ? '<div class="sc-wrap"><table class="rp-table"><tr><th>Item</th><th>Category</th><th>Sold</th><th></th><th>Sales</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Share</th>' + (P ? '<th>Before</th>' : '') + '</tr>' + list.map(function (r) {
+    var pb = P && P.items[r.name] ? P.items[r.name].qty : 0, dl = P ? (r.qty - pb) : 0, pr = r.rev - r.cost;
+    return '<tr><td><b>' + escH(r.name) + '</b></td><td class="h-time">' + escH(r.cat) + '</td><td><b>' + r.qty + '</b></td><td style="width:14%"><div class="rp-bar-in"><i style="width:' + Math.round(r.qty / mx * 100) + '%"></i></div></td><td>' + rs(r.rev) + '</td><td>' + (r.hasCost ? rs(r.cost) : '<span class="h-time">no recipe</span>') + '</td><td><b class="' + (pr >= 0 ? 'rp-up' : 'rp-down') + '">' + (r.hasCost ? rs(pr) : '') + '</b></td><td>' + (r.hasCost ? pct(pr, r.rev) : '') + '</td><td>' + pct(r.qty, tq) + '</td>' + (P ? '<td>' + pb + ' <small style="color:' + (dl >= 0 ? 'var(--leaf)' : '#C4432E') + '">' + (dl >= 0 ? '+' : '') + dl + '</small></td>' : '') + '</tr>';
+  }).join('') + '<tr class="rp-tot"><td>Total</td><td></td><td>' + f(tq) + '</td><td></td><td>' + rs(tr) + '</td><td>' + rs(tc) + '</td><td>' + rs(tr - tc) + '</td><td>' + pct(tr - tc, tr) + '</td><td></td>' + (P ? '<td></td>' : '') + '</tr></table></div><p class="rp-hint">Cost = the recipe cost of each drink at today\'s ingredient prices.</p>' : '<p class="empty-msg">Nothing sold in this period.</p>') + '</div>';
   var M = S.milk;
-  if (M.total) {
+  if (M.total && !picked.length) {
     var alts = Object.keys(M.alt).sort(function (x, y) { return M.alt[y] - M.alt[x]; });
     html += '<div class="dash-panel"><h3>Which milk the drinks went with</h3><p class="rp-hint">' + f(M.total) + ' drinks use milk.</p>' +
       '<div class="so-milk"><div><b>Fresh milk</b><span>' + f(M.fresh) + ' drinks &middot; ' + pct(M.fresh, M.total) + '</span><div class="rp-bar-in"><i style="width:' + Math.round(M.fresh / M.total * 100) + '%"></i></div></div>' + alts.map(function (k) { return '<div><b>' + escH(k) + '</b><span>' + f(M.alt[k]) + ' drinks &middot; ' + pct(M.alt[k], M.total) + '</span><div class="rp-bar-in alt"><i style="width:' + Math.round(M.alt[k] / M.total * 100) + '%"></i></div></div>'; }).join('') + '</div>' +
@@ -7962,12 +8035,18 @@ function renderSold() {
       Object.keys(M.perDrink).sort(function (x, y) { return M.perDrink[y].total - M.perDrink[x].total; }).map(function (n) { var d = M.perDrink[n], at = 0; Object.keys(d.alt).forEach(function (k) { at += d.alt[k]; }); return '<tr><td><b>' + escH(n) + '</b></td><td>' + d.total + '</td><td>' + Math.max(0, d.total - at) + '</td>' + alts.map(function (k) { return '<td>' + (d.alt[k] || 0) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   }
   body.innerHTML = html;
+  var si = document.getElementById('soSearch');
+  si.oninput = function () { soQ = si.value; var pos = si.selectionStart; renderSold(); var n2 = document.getElementById('soSearch'); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (e) {} };
+  body.querySelectorAll('.so-chip').forEach(function (b) { b.onclick = function () { soSel[b.dataset.n] = !soSel[b.dataset.n]; renderSold(); }; });
+  document.getElementById('soClear').onclick = function () { soSel = {}; renderSold(); };
+  document.getElementById('soTop5').onclick = function () { soSel = {}; all.slice(0, 5).forEach(function (r) { soSel[r.name] = true; }); renderSold(); };
+  body.querySelectorAll('#soMetric button').forEach(function (b) { b.onclick = function () { soMetric = b.dataset.m; renderSold(); }; });
 }
 (function () {
   document.querySelectorAll('#soRange button').forEach(function (b) { b.onclick = function () { soR = b.dataset.r; renderSold(); }; });
   ['soFrom', 'soTo', 'soCat'].forEach(function (id) { document.getElementById(id).addEventListener('change', renderSold); });
   document.getElementById('soCsv').onclick = function () {
-    var rows = [['Item', 'Category', 'Sold', 'Sales (Rs)']].concat(soRows.map(function (r) { return [r.name, r.cat, r.qty, Math.round(r.rev)]; }));
+    var rows = [['Item', 'Category', 'Sold', 'Sales (Rs)', 'Cost (Rs)', 'Profit (Rs)']].concat(soRows.map(function (r) { return [r.name, r.cat, r.qty, Math.round(r.rev), Math.round(r.cost), Math.round(r.rev - r.cost)]; }));
     var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
     var a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a2.download = 'Fineapple-sales-' + soR + '.csv'; a2.click();
   };
