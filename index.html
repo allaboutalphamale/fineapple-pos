@@ -1657,6 +1657,23 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 #revBadge[hidden]{display:none}
 .bn-fields>label{min-width:0}.bn-fields input,.bn-fields select{min-width:0;width:100%;box-sizing:border-box}
 
+/* live orders board */
+.live-board{background:#fff;border:1px solid var(--hair);border-radius:18px;padding:16px 18px;margin-bottom:18px;box-shadow:0 6px 24px rgba(0,0,0,.05)}
+.lb-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.lb-head h3{margin:0;font-size:18px}.lb-count{background:var(--orange);color:#fff;border-radius:99px;font-size:12px;padding:3px 10px;margin-left:6px;vertical-align:middle}
+.lb-hint{font-size:12px;color:var(--text-dim)}.lb-empty{margin:6px 0;color:var(--text-dim)}
+.lb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.lb-card{border:1.5px solid var(--hair);border-radius:14px;padding:12px 14px;background:var(--sand)}
+.lb-card.lb-late{border-color:#C4432E;background:#FBEAE6}
+.lb-top{display:flex;justify-content:space-between;margin-bottom:8px}.lb-age{font-weight:700;font-size:13px}.lb-late .lb-age{color:#C4432E}
+.lb-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--hair);font-size:15px}
+.lb-one{border:0;border-radius:10px;background:var(--leaf);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.lb-all{width:100%;margin-top:8px;border:1.5px solid var(--leaf);background:transparent;color:var(--leaf);border-radius:10px;padding:8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.lb-served{margin-top:12px;font-size:13px}.lb-served summary{cursor:pointer;color:var(--text-dim)}
+.lb-chip{display:inline-block;background:var(--sand);border-radius:99px;padding:5px 11px;margin:6px 6px 0 0}
+.lb-undo{border:0;background:none;color:var(--orange);font-weight:700;cursor:pointer;font:inherit;font-size:12px}
+.live-badge{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:var(--orange);color:#fff;font-size:11px;font-weight:700}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1730,6 +1747,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 
   <!-- ===== TABLES SCREEN (floor plan) ===== -->
   <main class="screen tables-layout" id="screen-tables" style="display:none;">
+    <section class="live-board" id="liveBoard"></section>
     <div class="floor-plan" id="floorPlan"></div>
   </main>
 
@@ -2590,7 +2608,81 @@ function loadOpenTables() {
 }
 function saveOpenTables() {
   localStorage.setItem(OPEN_TABLES_KEY, JSON.stringify(openTables));
+  try { liveSync(); } catch (e) {}
 }
+
+// ---------- Live orders: what is still waiting to be served ----------
+// Items stay on the table's bill until paid. "Ready to serve" only moves them off the waiting list.
+const LIVE_KEY = 'fineapple_live';
+function liveMeta() { const m = safeJSONParse(localStorage.getItem(LIVE_KEY), {}); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
+function liveSync() {
+  const meta = liveMeta(), next = {}, now = new Date().toISOString();
+  Object.keys(openTables).forEach(table => {
+    Object.keys(openTables[table]).forEach(seat => {
+      (openTables[table][seat] || []).forEach(i => {
+        const k = table + '|' + seat + '|' + i.name, m = meta[k] || { served: 0, at: now, pend: 0 };
+        if (m.served > i.qty) m.served = i.qty;
+        const pend = i.qty - m.served;
+        if (pend > 0 && (!(m.pend > 0) || pend > m.pend)) m.at = now;
+        m.pend = pend;
+        next[k] = m;
+      });
+    });
+  });
+  localStorage.setItem(LIVE_KEY, JSON.stringify(next));
+  renderLiveBadge();
+}
+function liveItems() {
+  const meta = liveMeta(), out = [];
+  Object.keys(openTables).forEach(table => {
+    Object.keys(openTables[table]).forEach(seat => {
+      (openTables[table][seat] || []).forEach(i => {
+        const m = meta[table + '|' + seat + '|' + i.name] || { served: 0, at: new Date().toISOString() };
+        out.push({ table, seat, name: i.name, qty: i.qty, served: Math.min(m.served || 0, i.qty), at: m.at });
+      });
+    });
+  });
+  return out;
+}
+function liveSetServed(table, seat, name, delta) {
+  liveSync();
+  const meta = liveMeta(), k = table + '|' + seat + '|' + name, it = (openTables[table][seat] || []).find(i => i.name === name);
+  if (!it || !meta[k]) return;
+  meta[k].served = Math.max(0, Math.min(it.qty, (meta[k].served || 0) + delta));
+  meta[k].pend = it.qty - meta[k].served;
+  localStorage.setItem(LIVE_KEY, JSON.stringify(meta));
+  renderLiveBoard(); renderLiveBadge();
+}
+function liveAge(iso) { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'just now' : m + ' min'; }
+function renderLiveBadge() {
+  const btn = document.querySelector('.nav-btn[data-screen="tables"]'); if (!btn) return;
+  const n = liveItems().reduce((s, i) => s + (i.qty - i.served), 0);
+  let b = btn.querySelector('.live-badge');
+  if (!b) { b = document.createElement('span'); b.className = 'live-badge'; btn.appendChild(b); }
+  b.textContent = n; b.style.display = n ? '' : 'none';
+}
+function renderLiveBoard() {
+  const box = document.getElementById('liveBoard'); if (!box) return;
+  const items = liveItems(), waiting = items.filter(i => i.qty > i.served), served = items.filter(i => i.served > 0);
+  const groups = {};
+  waiting.forEach(i => { const g = i.table + ' · Seat ' + i.seat; (groups[g] = groups[g] || { table: i.table, seat: i.seat, at: i.at, lines: [] }); if (i.at < groups[g].at) groups[g].at = i.at; groups[g].lines.push(i); });
+  const gk = Object.keys(groups).sort((x, y) => groups[x].at < groups[y].at ? -1 : 1);
+  let html = '<div class="lb-head"><h3>Live orders <span class="lb-count">' + waiting.reduce((s, i) => s + i.qty - i.served, 0) + ' waiting</span></h3><span class="lb-hint">Tap "Ready to serve" when it goes to the table. It leaves this list, but stays on the table bill until paid.</span></div>';
+  if (!gk.length) html += '<p class="lb-empty">Nothing waiting. All orders are served.</p>';
+  else html += '<div class="lb-cards">' + gk.map(g => {
+    const G = groups[g], mins = Math.round((Date.now() - new Date(G.at)) / 60000);
+    return '<div class="lb-card' + (mins >= 10 ? ' lb-late' : '') + '"><div class="lb-top"><b>' + escH(g) + '</b><span class="lb-age">' + liveAge(G.at) + '</span></div>' +
+      G.lines.map(l => '<div class="lb-line"><span>' + (l.qty - l.served) + ' × ' + escH(l.name) + '</span><button type="button" class="lb-one" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" data-q="' + (l.qty - l.served) + '">Ready to serve</button></div>').join('') +
+      (G.lines.length > 1 ? '<button type="button" class="lb-all" data-t="' + escH(G.table) + '" data-s="' + G.seat + '">Everything ready for this seat</button>' : '') + '</div>';
+  }).join('') + '</div>';
+  if (served.length) html += '<details class="lb-served"><summary>Served, still at the table (' + served.reduce((s, i) => s + i.served, 0) + ')</summary>' +
+    served.map(l => '<span class="lb-chip">' + escH(l.table) + ' · Seat ' + l.seat + ': ' + l.served + ' × ' + escH(l.name) + ' <button type="button" class="lb-undo" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" title="Put back on the waiting list">undo</button></span>').join('') + '</details>';
+  box.innerHTML = html;
+  box.querySelectorAll('.lb-one').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, 1));
+  box.querySelectorAll('.lb-all').forEach(b => b.onclick = () => { liveItems().filter(i => i.table === b.dataset.t && String(i.seat) === b.dataset.s && i.qty > i.served).forEach(i => liveSetServed(i.table, i.seat, i.name, i.qty - i.served)); });
+  box.querySelectorAll('.lb-undo').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, -1));
+}
+setInterval(() => { try { if (document.getElementById('screen-tables').style.display !== 'none') renderLiveBoard(); } catch (e) {} }, 30000);
 function tableGrandTotal(table) {
   let sum = 0;
   Object.values(openTables[table]).forEach(items => {
@@ -4324,6 +4416,7 @@ Object.keys(FP_RAW).forEach(function (t) {
 });
 
 function renderFloorPlan() {
+  try { liveSync(); renderLiveBoard(); } catch (e) {}
   const plan = document.getElementById('floorPlan');
   plan.innerHTML = '';
 
@@ -7495,6 +7588,8 @@ function renderBnCalc() {
     renderBeans();
   };
 })();
+
+try { liveSync(); } catch (e) {}
 
 </script>
 </body>
