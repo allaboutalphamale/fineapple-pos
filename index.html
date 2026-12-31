@@ -1658,21 +1658,28 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .bn-fields>label{min-width:0}.bn-fields input,.bn-fields select{min-width:0;width:100%;box-sizing:border-box}
 
 /* live orders board */
-.live-board{background:#fff;border:1px solid var(--hair);border-radius:18px;padding:16px 18px;margin-bottom:18px;box-shadow:0 6px 24px rgba(0,0,0,.05)}
-.lb-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.live-board{background:#fff;border:1px solid var(--hair);border-radius:18px;padding:14px 16px;margin-bottom:18px;box-shadow:0 6px 24px rgba(0,0,0,.05)}
+.lb-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}
 .lb-head h3{margin:0;font-size:18px}.lb-count{background:var(--orange);color:#fff;border-radius:99px;font-size:12px;padding:3px 10px;margin-left:6px;vertical-align:middle}
 .lb-hint{font-size:12px;color:var(--text-dim)}.lb-empty{margin:6px 0;color:var(--text-dim)}
-.lb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.lb-card{border:1.5px solid var(--hair);border-radius:14px;padding:12px 14px;background:var(--sand)}
-.lb-card.lb-late{border-color:#C4432E;background:#FBEAE6}
-.lb-top{display:flex;justify-content:space-between;margin-bottom:8px}.lb-age{font-weight:700;font-size:13px}.lb-late .lb-age{color:#C4432E}
-.lb-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--hair);font-size:15px}
-.lb-one{border:0;border-radius:10px;background:var(--leaf);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 12px;cursor:pointer;white-space:nowrap}
-.lb-all{width:100%;margin-top:8px;border:1.5px solid var(--leaf);background:transparent;color:var(--leaf);border-radius:10px;padding:8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-.lb-served{margin-top:12px;font-size:13px}.lb-served summary{cursor:pointer;color:var(--text-dim)}
+.lb-list{max-height:780px;overflow-y:auto;border-top:1px solid var(--hair)}
+.lb-row{display:grid;grid-template-columns:74px 1fr 56px 86px;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--hair);font-size:15px}
+.lb-row.lb-late{background:#FBEAE6}.lb-late .lb-age{color:#C4432E;font-weight:700}
+.lb-w{font-weight:700;font-size:13px;color:var(--text-dim)}.lb-age{font-size:12.5px;text-align:right}
+.lb-one{border:0;border-radius:9px;background:var(--leaf);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:8px 10px;cursor:pointer}
+.milk-tag{font-style:normal;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--leaf) 16%,#fff);color:var(--leaf);border-radius:99px;padding:2px 8px;margin-left:5px;white-space:nowrap}
+.lb-served{margin-top:10px;font-size:13px}.lb-served summary{cursor:pointer;color:var(--text-dim)}
 .lb-chip{display:inline-block;background:var(--sand);border-radius:99px;padding:5px 11px;margin:6px 6px 0 0}
 .lb-undo{border:0;background:none;color:var(--orange);font-weight:700;cursor:pointer;font:inherit;font-size:12px}
 .live-badge{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:var(--orange);color:#fff;font-size:11px;font-weight:700}
+.milk-ask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:none;align-items:center;justify-content:center}
+.milk-ask-box{background:#fff;border-radius:20px;padding:22px 24px;min-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center}
+.milk-ask-q{font-size:20px;font-weight:800;margin-bottom:14px}.milk-ask-q small{display:block;font-size:13px;font-weight:500;color:var(--text-dim);margin-top:3px}
+.milk-ask-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.milk-ask-b{flex:1;min-width:140px;border:2px solid var(--ink);border-radius:16px;padding:20px 12px;font:inherit;font-size:18px;font-weight:800;cursor:pointer;background:#fff;color:var(--ink)}
+.milk-ask-b.fresh{background:var(--ink);color:#fff}.milk-ask-b.alt{border-color:var(--leaf);color:var(--leaf)}
+.milk-ask-b small{display:block;font-size:11px;font-weight:600;color:#C4432E;margin-top:4px}
+.milk-ask-x{margin-top:14px;border:0;background:none;color:var(--text-dim);font:inherit;cursor:pointer}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -2615,12 +2622,13 @@ function saveOpenTables() {
 // Items stay on the table's bill until paid. "Ready to serve" only moves them off the waiting list.
 const LIVE_KEY = 'fineapple_live';
 function liveMeta() { const m = safeJSONParse(localStorage.getItem(LIVE_KEY), {}); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
+function liveKeyOf(table, seat, i) { return table + '|' + seat + '|' + i.name + '|' + (i.milk || ''); }
 function liveSync() {
   const meta = liveMeta(), next = {}, now = new Date().toISOString();
   Object.keys(openTables).forEach(table => {
     Object.keys(openTables[table]).forEach(seat => {
       (openTables[table][seat] || []).forEach(i => {
-        const k = table + '|' + seat + '|' + i.name, m = meta[k] || { served: 0, at: now, pend: 0 };
+        const k = liveKeyOf(table, seat, i), m = meta[k] || { served: 0, at: now, pend: 0 };
         if (m.served > i.qty) m.served = i.qty;
         const pend = i.qty - m.served;
         if (pend > 0 && (!(m.pend > 0) || pend > m.pend)) m.at = now;
@@ -2637,23 +2645,23 @@ function liveItems() {
   Object.keys(openTables).forEach(table => {
     Object.keys(openTables[table]).forEach(seat => {
       (openTables[table][seat] || []).forEach(i => {
-        const m = meta[table + '|' + seat + '|' + i.name] || { served: 0, at: new Date().toISOString() };
-        out.push({ table, seat, name: i.name, qty: i.qty, served: Math.min(m.served || 0, i.qty), at: m.at });
+        const m = meta[liveKeyOf(table, seat, i)] || { served: 0, at: new Date().toISOString() };
+        out.push({ table, seat, name: i.name, milk: i.milk || '', qty: i.qty, served: Math.min(m.served || 0, i.qty), at: m.at });
       });
     });
   });
   return out;
 }
-function liveSetServed(table, seat, name, delta) {
+function liveSetServed(table, seat, name, milk, delta) {
   liveSync();
-  const meta = liveMeta(), k = table + '|' + seat + '|' + name, it = (openTables[table][seat] || []).find(i => i.name === name);
+  const meta = liveMeta(), it = (openTables[table][seat] || []).find(i => i.name === name && (i.milk || '') === (milk || '')), k = it && liveKeyOf(table, seat, it);
   if (!it || !meta[k]) return;
   meta[k].served = Math.max(0, Math.min(it.qty, (meta[k].served || 0) + delta));
   meta[k].pend = it.qty - meta[k].served;
   localStorage.setItem(LIVE_KEY, JSON.stringify(meta));
   renderLiveBoard(); renderLiveBadge();
 }
-function liveAge(iso) { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'just now' : m + ' min'; }
+function liveAge(iso) { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'now' : m + ' min'; }
 function renderLiveBadge() {
   const btn = document.querySelector('.nav-btn[data-screen="tables"]'); if (!btn) return;
   const n = liveItems().reduce((s, i) => s + (i.qty - i.served), 0);
@@ -2661,26 +2669,22 @@ function renderLiveBadge() {
   if (!b) { b = document.createElement('span'); b.className = 'live-badge'; btn.appendChild(b); }
   b.textContent = n; b.style.display = n ? '' : 'none';
 }
+function liveName(l) { return escH(l.name) + (l.milk ? ' <em class="milk-tag">' + escH(milkLabelOf(l.milk)) + '</em>' : ''); }
 function renderLiveBoard() {
   const box = document.getElementById('liveBoard'); if (!box) return;
-  const items = liveItems(), waiting = items.filter(i => i.qty > i.served), served = items.filter(i => i.served > 0);
-  const groups = {};
-  waiting.forEach(i => { const g = i.table + ' · Seat ' + i.seat; (groups[g] = groups[g] || { table: i.table, seat: i.seat, at: i.at, lines: [] }); if (i.at < groups[g].at) groups[g].at = i.at; groups[g].lines.push(i); });
-  const gk = Object.keys(groups).sort((x, y) => groups[x].at < groups[y].at ? -1 : 1);
-  let html = '<div class="lb-head"><h3>Live orders <span class="lb-count">' + waiting.reduce((s, i) => s + i.qty - i.served, 0) + ' waiting</span></h3><span class="lb-hint">Tap "Ready to serve" when it goes to the table. It leaves this list, but stays on the table bill until paid.</span></div>';
-  if (!gk.length) html += '<p class="lb-empty">Nothing waiting. All orders are served.</p>';
-  else html += '<div class="lb-cards">' + gk.map(g => {
-    const G = groups[g], mins = Math.round((Date.now() - new Date(G.at)) / 60000);
-    return '<div class="lb-card' + (mins >= 10 ? ' lb-late' : '') + '"><div class="lb-top"><b>' + escH(g) + '</b><span class="lb-age">' + liveAge(G.at) + '</span></div>' +
-      G.lines.map(l => '<div class="lb-line"><span>' + (l.qty - l.served) + ' × ' + escH(l.name) + '</span><button type="button" class="lb-one" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" data-q="' + (l.qty - l.served) + '">Ready to serve</button></div>').join('') +
-      (G.lines.length > 1 ? '<button type="button" class="lb-all" data-t="' + escH(G.table) + '" data-s="' + G.seat + '">Everything ready for this seat</button>' : '') + '</div>';
+  const items = liveItems(), waiting = items.filter(i => i.qty > i.served).sort((x, y) => x.at < y.at ? -1 : x.at > y.at ? 1 : 0), served = items.filter(i => i.served > 0);
+  const nWait = waiting.reduce((s, i) => s + i.qty - i.served, 0);
+  let html = '<div class="lb-head"><h3>Live orders <span class="lb-count">' + nWait + ' waiting</span></h3><span class="lb-hint">Oldest first. "Ready" = it goes to the table and leaves this list. It stays on the bill until paid.</span></div>';
+  if (!waiting.length) html += '<p class="lb-empty">Nothing waiting. All orders are served.</p>';
+  else html += '<div class="lb-list">' + waiting.map(l => {
+    const mins = Math.round((Date.now() - new Date(l.at)) / 60000), n = l.qty - l.served;
+    return '<div class="lb-row' + (mins >= 10 ? ' lb-late' : '') + '"><span class="lb-w">' + escH(l.table.replace('Table ', 'T')) + ' · S' + l.seat + '</span><span class="lb-n"><b>' + n + ' ×</b> ' + liveName(l) + '</span><span class="lb-age">' + liveAge(l.at) + '</span><button type="button" class="lb-one" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" data-m="' + escH(l.milk) + '">Ready</button></div>';
   }).join('') + '</div>';
   if (served.length) html += '<details class="lb-served"><summary>Served, still at the table (' + served.reduce((s, i) => s + i.served, 0) + ')</summary>' +
-    served.map(l => '<span class="lb-chip">' + escH(l.table) + ' · Seat ' + l.seat + ': ' + l.served + ' × ' + escH(l.name) + ' <button type="button" class="lb-undo" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" title="Put back on the waiting list">undo</button></span>').join('') + '</details>';
+    served.map(l => '<span class="lb-chip">' + escH(l.table) + ' · Seat ' + l.seat + ': ' + l.served + ' × ' + liveName(l) + ' <button type="button" class="lb-undo" data-t="' + escH(l.table) + '" data-s="' + l.seat + '" data-n="' + escH(l.name) + '" data-m="' + escH(l.milk) + '" title="Put back on the waiting list">undo</button></span>').join('') + '</details>';
   box.innerHTML = html;
-  box.querySelectorAll('.lb-one').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, 1));
-  box.querySelectorAll('.lb-all').forEach(b => b.onclick = () => { liveItems().filter(i => i.table === b.dataset.t && String(i.seat) === b.dataset.s && i.qty > i.served).forEach(i => liveSetServed(i.table, i.seat, i.name, i.qty - i.served)); });
-  box.querySelectorAll('.lb-undo').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, -1));
+  box.querySelectorAll('.lb-one').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, b.dataset.m, 1));
+  box.querySelectorAll('.lb-undo').forEach(b => b.onclick = () => liveSetServed(b.dataset.t, b.dataset.s, b.dataset.n, b.dataset.m, -1));
 }
 setInterval(() => { try { if (document.getElementById('screen-tables').style.display !== 'none') renderLiveBoard(); } catch (e) {} }, 30000);
 function tableGrandTotal(table) {
@@ -2863,7 +2867,7 @@ function getNextOrderNumber() {
 function showScreen(name) {
   // Safety net: if editing a seat's order and navigating elsewhere, persist it first.
   if (activeSeat && name !== 'pos') {
-    openTables[activeSeat.table][activeSeat.seat] = cart.map(c => ({ name: c.name, price: c.price, qty: c.qty }));
+    openTables[activeSeat.table][activeSeat.seat] = cartSave();
     saveOpenTables();
   }
 
@@ -3036,21 +3040,43 @@ function updateCheckoutState() {
   }
 }
 
-function addToCart(item) {
-  const existing = cart.find(c => c.name === item.name);
+// A cart line is one drink with one milk choice. milk = name of the milk ingredient (empty = fresh milk).
+function lineKey(c) { return c.name + '||' + (c.milk || ''); }
+function milkLabelOf(ing) { const o = (typeof milkOptions === 'function' ? milkOptions() : []).find(x => x.ingredient === ing); return o ? o.label : (ing || ''); }
+function cartSave(list) { return (list || cart).map(c => ({ name: c.name, price: c.price, qty: c.qty, milk: c.milk || '' })); }
+function addLine(item, milk) {
+  const key = item.name + '||' + (milk || '');
+  const existing = cart.find(c => lineKey(c) === key);
   if (existing) existing.qty += 1;
-  else cart.push({ name: item.name, price: item.price, qty: 1 });
+  else cart.push({ name: item.name, price: item.price, qty: 1, milk: milk || '' });
   renderCart();
 }
-function changeQty(name, delta) {
-  const line = cart.find(c => c.name === name);
+function addToCart(item) {
+  const opts = (typeof milkOptions === 'function') ? milkOptions() : [];
+  if (opts.length && milkLineAmount(item.name) > 0) { askMilk(item, opts); return; }
+  addLine(item, '');
+}
+function askMilk(item, opts) {
+  let ov = document.getElementById('milkAsk');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'milkAsk'; ov.className = 'milk-ask'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="milk-ask-box"><div class="milk-ask-q">' + escH(item.name) + '<small>Which milk?</small></div><div class="milk-ask-btns"></div><button type="button" class="milk-ask-x">Cancel</button></div>';
+  const wrap = ov.querySelector('.milk-ask-btns');
+  const mk = (label, ing, cls, out) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'milk-ask-b ' + cls; b.innerHTML = escH(label) + (out ? '<small>stock is out</small>' : ''); b.onclick = () => { ov.style.display = 'none'; addLine(item, ing); }; wrap.appendChild(b); };
+  mk('Fresh milk', '', 'fresh', false);
+  opts.forEach(o => mk(o.label, o.ingredient, 'alt', ingredients[o.ingredient] && ingredients[o.ingredient].baseQty <= 0));
+  ov.querySelector('.milk-ask-x').onclick = () => { ov.style.display = 'none'; };
+  ov.onclick = (e) => { if (e.target === ov) ov.style.display = 'none'; };
+  ov.style.display = 'flex';
+}
+function changeQty(key, delta) {
+  const line = cart.find(c => lineKey(c) === key);
   if (!line) return;
   line.qty += delta;
-  if (line.qty <= 0) cart = cart.filter(c => c.name !== name);
+  if (line.qty <= 0) cart = cart.filter(c => lineKey(c) !== key);
   renderCart();
 }
-function removeItem(name) {
-  cart = cart.filter(c => c.name !== name);
+function removeItem(key) {
+  cart = cart.filter(c => lineKey(c) !== key);
   renderCart();
 }
 
@@ -3064,7 +3090,7 @@ function renderCart() {
       const row = document.createElement('div');
       row.className = 'order-item';
       row.innerHTML = `
-        <span class="order-item-name">${item.name}</span>
+        <span class="order-item-name">${item.name}${item.milk ? ' <em class="milk-tag">' + escH(milkLabelOf(item.milk)) + '</em>' : ''}</span>
         <div class="qty-controls">
           <button class="qty-btn" data-action="dec">−</button>
           <span class="qty-value">${item.qty}</span>
@@ -3073,9 +3099,9 @@ function renderCart() {
         <span class="order-item-price">Rs. ${item.price * item.qty}</span>
         <button class="remove-btn" data-action="remove">✕</button>
       `;
-      row.querySelector('[data-action="dec"]').onclick = () => changeQty(item.name, -1);
-      row.querySelector('[data-action="inc"]').onclick = () => changeQty(item.name, 1);
-      row.querySelector('[data-action="remove"]').onclick = () => removeItem(item.name);
+      row.querySelector('[data-action="dec"]').onclick = () => changeQty(lineKey(item), -1);
+      row.querySelector('[data-action="inc"]').onclick = () => changeQty(lineKey(item), 1);
+      row.querySelector('[data-action="remove"]').onclick = () => removeItem(lineKey(item));
       el.appendChild(row);
     });
   }
@@ -3092,7 +3118,9 @@ function openPaymentOverlay() {
   if (cart.length === 0) return;
   resetDiscountUi();
   takeawayCounts = {}; renderTakeBox();
-  milkSwapCounts = {}; renderMilkBox();
+  milkSwapCounts = {};
+  cart.forEach(c => { if (c.milk) milkSwapCounts[c.name + '||' + c.milk] = (milkSwapCounts[c.name + '||' + c.milk] || 0) + c.qty; });
+  renderMilkBox();
   refreshPaymentTotal();
   renderPayment();
   renderCashTender();
@@ -3144,7 +3172,7 @@ document.getElementById('checkoutBtn').addEventListener('click', () => {
     dateTime: new Date().toISOString(),
     orderType: currentOrderLabel(),
     paymentMethod: paymentMethod,
-    items: cart.map(c => ({ name: c.name, price: c.price, qty: c.qty })),
+    items: Object.values(cart.reduce((m, c) => { (m[c.name] = m[c.name] || { name: c.name, price: c.price, qty: 0 }).qty += c.qty; return m; }, {})),
     total: subtotal,
     revenue: paymentMethod === 'Complimentary' ? 0 : subtotal,
     cash: cashDetails
@@ -4470,7 +4498,7 @@ function enterSeatMode(table, seat) {
 
 function saveSeatAndReturn() {
   if (activeSeat) {
-    openTables[activeSeat.table][activeSeat.seat] = cart.map(c => ({ name: c.name, price: c.price, qty: c.qty }));
+    openTables[activeSeat.table][activeSeat.seat] = cartSave();
     saveOpenTables();
   }
   activeSeat = null;
@@ -4486,7 +4514,7 @@ document.getElementById('saveSeatBtn').addEventListener('click', saveSeatAndRetu
 document.getElementById('paySeatNowBtn').addEventListener('click', () => {
   if (!activeSeat || cart.length === 0) { alert('Add at least one item first.'); return; }
   // Persist the current cart to the seat first, so it's not lost if payment is cancelled.
-  openTables[activeSeat.table][activeSeat.seat] = cart.map(c => ({ name: c.name, price: c.price, qty: c.qty }));
+  openTables[activeSeat.table][activeSeat.seat] = cartSave();
   saveOpenTables();
   checkoutContext = { type: 'seat', table: activeSeat.table, seat: activeSeat.seat };
   openPaymentOverlay();
@@ -4516,7 +4544,7 @@ function renderTableSummary(table) {
     const seatCard = document.createElement('div');
     seatCard.className = 'table-summary-seat';
     const linesHtml = items.map(i => `
-      <div class="table-summary-item-line"><span>${i.qty} × ${i.name}</span><span>Rs. ${i.price * i.qty}</span></div>
+      <div class="table-summary-item-line"><span>${i.qty} × ${i.name}${i.milk ? ' (' + escH(milkLabelOf(i.milk)) + ')' : ''}</span><span>Rs. ${i.price * i.qty}</span></div>
     `).join('');
     seatCard.innerHTML = `
       <div class="table-summary-seat-header">
@@ -4548,8 +4576,9 @@ document.getElementById('settleWholeTableBtn').addEventListener('click', () => {
   const merged = {};
   Object.values(openTables[table]).forEach(items => {
     items.forEach(i => {
-      if (!merged[i.name]) merged[i.name] = { name: i.name, price: i.price, qty: 0 };
-      merged[i.name].qty += i.qty;
+      const mk = i.name + '||' + (i.milk || '');
+      if (!merged[mk]) merged[mk] = { name: i.name, price: i.price, qty: 0, milk: i.milk || '' };
+      merged[mk].qty += i.qty;
     });
   });
   cart = Object.values(merged);
@@ -6638,7 +6667,8 @@ function renderMilkBox() {
   var box = document.getElementById('milkBox'), rows = document.getElementById('milkRows');
   if (!box || !rows) return;
   var opts = milkOptions();
-  var drinks = cart.filter(function (c) { return milkLineAmount(c.name) > 0; });
+  var aggM = {}; cart.forEach(function (c) { (aggM[c.name] = aggM[c.name] || { name: c.name, qty: 0 }).qty += c.qty; });
+  var drinks = Object.keys(aggM).map(function (k) { return aggM[k]; }).filter(function (c) { return milkLineAmount(c.name) > 0; });
   box.style.display = (opts.length && drinks.length) ? '' : 'none';
   rows.innerHTML = '';
   if (!opts.length) return;
