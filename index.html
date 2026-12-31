@@ -1706,6 +1706,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .sr-warn{font-weight:800;color:#C4432E;margin:4px 0 8px}
 .sr-table td,.sr-table th{font-size:14px}.sr-mm{padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px}
 
+.fp-table{background:color-mix(in srgb,var(--tc,#999) 24%,#fff)!important;color:var(--ink);border:2.5px solid var(--tc,#999)!important;box-shadow:0 3px 10px color-mix(in srgb,var(--tc,#999) 22%,transparent)}
+.fp-table.fp-occupied{background:var(--tc,#999)!important;color:#fff!important;box-shadow:0 8px 20px color-mix(in srgb,var(--tc,#999) 45%,transparent)}
+.fp-chair{background:color-mix(in srgb,var(--tc,#999) 18%,#fff)!important;color:var(--ink);border:2.5px solid var(--tc,#999)!important}
+.fp-chair.fp-chair-occupied{background:color-mix(in srgb,var(--tc,#999) 82%,#000)!important;color:#fff!important;border-color:color-mix(in srgb,var(--tc,#999) 82%,#000)!important}
+.tc-btn{margin-left:auto}
+.tc-panel{background:var(--sand);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13px}
+.tc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.tc-sw{display:flex;align-items:center;gap:5px}
+.tc-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);cursor:pointer;padding:0}
+.tc-sw input[type=color]{width:30px;height:26px;border:0;padding:0;background:none;cursor:pointer}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2708,7 +2719,7 @@ function renderLiveBoard() {
   const box = document.getElementById('liveBoard'); if (!box) return;
   const items = liveItems(), waiting = items.filter(i => i.qty > i.served).sort((x, y) => x.at < y.at ? -1 : x.at > y.at ? 1 : 0), served = items.filter(i => i.served > 0);
   const nWait = waiting.reduce((s, i) => s + i.qty - i.served, 0);
-  let html = '<div class="lb-head"><h3>Live orders <span class="lb-count">' + nWait + ' waiting</span></h3><span class="lb-hint">Oldest first. "Ready" = it goes to the table and leaves this list. It stays on the bill until paid.</span></div>';
+  let html = '<div class="lb-head"><h3>Live orders <span class="lb-count">' + nWait + ' waiting</span></h3><button type="button" class="btn-small tc-btn" onclick="openTableColors()">Table colours</button><span class="lb-hint">Oldest first. "Ready" = it goes to the table and leaves this list. It stays on the bill until paid.</span></div>';
   if (!waiting.length) html += '<p class="lb-empty">Nothing waiting. All orders are served.</p>';
   else html += '<div class="lb-list">' + waiting.map(l => {
     const mins = Math.round((Date.now() - new Date(l.at)) / 60000), n = l.qty - l.served;
@@ -4502,6 +4513,7 @@ function renderFloorPlan() {
 
     const tableEl = document.createElement('div');
     tableEl.className = 'fp-table' + (occupied ? ' fp-occupied' : '') + (layout.tall ? ' fp-tall' : '');
+    tableEl.style.setProperty('--tc', tableColor(table));
     tableEl.style.left = layout.left + 'px';
     tableEl.style.top = layout.top + 'px';
     tableEl.style.width = layout.width + 'px';
@@ -4520,6 +4532,7 @@ function renderFloorPlan() {
 
       const chairEl = document.createElement('button');
       chairEl.className = 'fp-chair' + (chairOccupied ? ' fp-chair-occupied' : '');
+      chairEl.style.setProperty('--tc', tableColor(table));
       chairEl.style.left = chairPos.left + 'px';
       chairEl.style.top = chairPos.top + 'px';
       chairEl.innerHTML = `
@@ -7849,6 +7862,26 @@ function renderBnTrace() {
     '<tr class="rp-tot"><td></td><td>Should be left</td><td>' + f(exp) + ' g</td></tr></table>' +
     (off ? '<p class="rp-hint" style="color:#C4432E"><b>The POS holds ' + f(pos) + ' g, which is ' + f(Math.abs(pos - exp)) + ' g ' + (pos > exp ? 'more' : 'less') + ' than the list says.</b> Something changed the number outside of sales. If the list is right, press the button.</p><button type="button" class="btn-small" id="bnUse">Set stock to ' + f(exp) + ' g</button>' : '<p class="rp-hint" style="color:var(--leaf)"><b>The POS matches the list.</b> If the real bag weighs different, type the real grams above.</p>');
   var u = document.getElementById('bnUse'); if (u) u.onclick = function () { ingredients['Coffee Beans'].baseQty = Math.max(0, exp); saveIngredients(); renderBeans(); };
+}
+
+
+// ================= Table colours =================
+var TABLE_PALETTE = ['#E8734A', '#2E8B8B', '#4A7C59', '#8E5BD6', '#E0A526', '#D6457A', '#3F7BD6', '#8C6A4A'];
+function tableColor(table) {
+  var m = safeJSONParse(localStorage.getItem('fineapple_table_colors'), {}) || {};
+  if (m[table]) return m[table];
+  var i = Object.keys(TABLE_DEFS).indexOf(table); return TABLE_PALETTE[(i < 0 ? 0 : i) % TABLE_PALETTE.length];
+}
+function openTableColors() {
+  var old = document.getElementById('tcPanel'); if (old) { old.remove(); return; }
+  var box = document.createElement('div'); box.id = 'tcPanel'; box.className = 'tc-panel';
+  var m = safeJSONParse(localStorage.getItem('fineapple_table_colors'), {}) || {};
+  box.innerHTML = '<b>Table colours</b> (the chairs match their table)' + Object.keys(TABLE_DEFS).map(function (t) { return '<label class="tc-row"><span>' + escH(t) + '</span><span class="tc-sw">' + TABLE_PALETTE.map(function (c) { return '<button type="button" class="tc-dot" data-t="' + escH(t) + '" data-c="' + c + '" style="background:' + c + '"></button>'; }).join('') + '<input type="color" data-t="' + escH(t) + '" value="' + tableColor(t) + '"></span></label>'; }).join('') + '<button type="button" class="btn-small" id="tcReset">Back to the default colours</button>';
+  document.getElementById('liveBoard').prepend(box);
+  function set(t, c) { var mm = safeJSONParse(localStorage.getItem('fineapple_table_colors'), {}) || {}; mm[t] = c; localStorage.setItem('fineapple_table_colors', JSON.stringify(mm)); renderFloorPlan(); box.querySelectorAll('input[type=color]').forEach(function (i) { i.value = tableColor(i.dataset.t); }); }
+  box.querySelectorAll('.tc-dot').forEach(function (b) { b.onclick = function () { set(b.dataset.t, b.dataset.c); }; });
+  box.querySelectorAll('input[type=color]').forEach(function (i) { i.oninput = function () { set(i.dataset.t, i.value); }; });
+  box.querySelector('#tcReset').onclick = function () { localStorage.removeItem('fineapple_table_colors'); renderFloorPlan(); box.remove(); };
 }
 
 </script>
