@@ -1717,6 +1717,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .tc-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);cursor:pointer;padding:0}
 .tc-sw input[type=color]{width:30px;height:26px;border:0;padding:0;background:none;cursor:pointer}
 
+#screen-sold select,#screen-sold input[type=date]{font:inherit;font-size:13px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--hair);background:#fff}
+.rp-bar-in{height:9px;background:var(--sand);border-radius:99px;overflow:hidden}.rp-bar-in i{display:block;height:100%;background:var(--orange);border-radius:99px}.rp-bar-in.alt i{background:var(--leaf)}
+.so-milk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0 16px}.so-milk b{display:block}.so-milk span{display:block;font-size:13px;color:var(--text-dim);margin:2px 0 6px}
+.rp-kpi small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1731,6 +1736,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
       <button class="nav-btn" data-screen="tables">Tables</button>
       <button class="nav-btn" data-screen="dashboard">Dashboard</button>
       <button class="nav-btn" data-screen="reports">Reports</button>
+      <button class="nav-btn" data-screen="sold">Sales history</button>
       <button class="nav-btn" data-screen="beans">Coffee beans</button>
       <button class="nav-btn" data-screen="recipes">Recipes</button>
       <button class="nav-btn" data-screen="menu">Manage Menu</button>
@@ -1939,6 +1945,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
         <div id="bnSales"></div>
       </section>
     </div>
+  </main>
+
+  <main class="screen dashboard-layout" id="screen-sold" style="display:none;">
+    <div class="rp-bar">
+      <div class="rp-seg" id="soRange"><button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="7">Last 7 days</button><button data-r="30">Last 30 days</button><button data-r="month">This month</button><button data-r="all">All time</button><button data-r="custom">Pick dates</button></div>
+      <span id="soCustom" style="display:none"><input type="date" id="soFrom"> to <input type="date" id="soTo"></span>
+      <select id="soCat"><option value="">Everything</option></select>
+      <button class="btn-small" id="soCsv">Download (CSV)</button>
+    </div>
+    <div id="soBody"></div>
   </main>
 
   <main class="screen dashboard-layout" id="screen-reports" style="display:none;">
@@ -2916,7 +2932,7 @@ function showScreen(name) {
     saveOpenTables();
   }
 
-  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed', 'reports', 'beans'].forEach(s => {
+  ['pos', 'tables', 'dashboard', 'menu', 'stock', 'expenses', 'costing', 'production', 'purchases', 'alcohol', 'recipes', 'day', 'personal', 'feed', 'reports', 'beans', 'sold'].forEach(s => {
     document.getElementById('screen-' + s).style.display = (s === name) ? '' : 'none';
   });
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2926,6 +2942,7 @@ function showScreen(name) {
   if (name === 'dashboard') renderDashboard();
   if (name === 'reports') renderReports();
   if (name === 'beans') renderBeans();
+  if (name === 'sold') renderSold();
   if (name === 'menu') renderMenuEditor();
   if (name === 'stock') renderStockScreen();
   if (name === 'expenses') renderExpensesScreen();
@@ -7883,6 +7900,78 @@ function openTableColors() {
   box.querySelectorAll('input[type=color]').forEach(function (i) { i.oninput = function () { set(i.dataset.t, i.value); }; });
   box.querySelector('#tcReset').onclick = function () { localStorage.removeItem('fineapple_table_colors'); renderFloorPlan(); box.remove(); };
 }
+
+
+// ================= SALES HISTORY: how many of each thing sold, and which milk =================
+var soR = 'today', soRows = [];
+function soBounds() {
+  var now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), day = 86400000, from, to = new Date(d0.getTime() + day);
+  if (soR === 'today') from = d0;
+  else if (soR === 'yesterday') { from = new Date(d0.getTime() - day); to = d0; }
+  else if (soR === '7') from = new Date(d0.getTime() - 6 * day);
+  else if (soR === '30') from = new Date(d0.getTime() - 29 * day);
+  else if (soR === 'month') from = new Date(now.getFullYear(), now.getMonth(), 1);
+  else if (soR === 'custom') { var f = document.getElementById('soFrom').value, t = document.getElementById('soTo').value; from = f ? new Date(f + 'T00:00:00') : new Date(2000, 0, 1); to = t ? new Date(new Date(t + 'T00:00:00').getTime() + day) : to; }
+  else from = new Date(2000, 0, 1);
+  return { from: from, to: to, len: Math.max(1, Math.round((to - from) / day)) };
+}
+function soStats(from, to, cat) {
+  var s = { items: {}, orders: 0, qty: 0, rev: 0, comp: 0, days: {}, milk: { total: 0, fresh: 0, alt: {}, perDrink: {} } };
+  var catOf = {}; Object.keys(menu).forEach(function (c) { menu[c].forEach(function (i) { catOf[i.name] = c; }); });
+  getSavedOrders().forEach(function (o) {
+    var d = new Date(o.dateTime); if (d < from || d >= to) return;
+    var isComp = o.paymentMethod === 'Complimentary', ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (isComp ? 0 : 1), counted = false;
+    (o.items || []).forEach(function (i) {
+      var c = catOf[i.name] || (beanGrams(i.name) ? 'Coffee beans' : 'Other'); if (cat && c !== cat) return;
+      if (isComp) { s.comp += i.qty; return; }
+      var it = s.items[i.name] = s.items[i.name] || { name: i.name, cat: c, qty: 0, rev: 0 };
+      it.qty += i.qty; it.rev += i.price * i.qty * ratio; s.qty += i.qty; s.rev += i.price * i.qty * ratio; counted = true;
+      var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); s.days[k] = (s.days[k] || 0) + i.qty;
+      var ma = milkLineAmount(i.name);
+      if (ma > 0) { s.milk.total += i.qty; var pd = s.milk.perDrink[i.name] = s.milk.perDrink[i.name] || { total: 0, alt: {} }; pd.total += i.qty; }
+    });
+    if (counted) s.orders++;
+    if (!isComp) (o.milkSwaps || []).forEach(function (m) { if (cat && catOf[m.drink] !== cat) return; s.milk.alt[m.label] = (s.milk.alt[m.label] || 0) + m.qty; var pd = s.milk.perDrink[m.drink]; if (pd) pd.alt[m.label] = (pd.alt[m.label] || 0) + m.qty; });
+  });
+  var altTot = 0; Object.keys(s.milk.alt).forEach(function (k) { altTot += s.milk.alt[k]; }); s.milk.fresh = Math.max(0, s.milk.total - altTot);
+  return s;
+}
+function renderSold() {
+  var body = document.getElementById('soBody'); if (!body) return;
+  var cs = document.getElementById('soCat'); if (cs.options.length <= 1) { Object.keys(menu).forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c; cs.appendChild(o); }); var co = document.createElement('option'); co.value = 'Coffee beans'; co.textContent = 'Coffee beans'; cs.appendChild(co); }
+  document.querySelectorAll('#soRange button').forEach(function (b) { b.classList.toggle('on', b.dataset.r === soR); });
+  document.getElementById('soCustom').style.display = soR === 'custom' ? '' : 'none';
+  var B = soBounds(), cat = cs.value, S = soStats(B.from, B.to, cat), P = null;
+  if (soR !== 'all' && soR !== 'custom') { var span = B.to - B.from; P = soStats(new Date(B.from - span), B.from, cat); }
+  var f = function (v) { return Math.round(v).toLocaleString(); }, pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; };
+  var list = Object.keys(S.items).map(function (k) { return S.items[k]; }).sort(function (x, y) { return y.qty - x.qty; });
+  soRows = list;
+  var days = Object.keys(S.days).length, mx = list.length ? list[0].qty : 1;
+  var html = '<div class="day-tiles rp-tiles"><div class="day-tile"><span>Items sold</span><b>' + f(S.qty) + '</b>' + (P ? '<em>before: ' + f(P.qty) + '</em>' : '') + '</div><div class="day-tile"><span>Orders</span><b>' + f(S.orders) + '</b>' + (P ? '<em>before: ' + f(P.orders) + '</em>' : '') + '</div><div class="day-tile"><span>Sales</span><b>Rs. ' + f(S.rev) + '</b>' + (P ? '<em>before: Rs. ' + f(P.rev) + '</em>' : '') + '</div><div class="day-tile"><span>Items per day</span><b>' + (days ? (S.qty / days).toFixed(1) : '0') + '</b><em>over ' + days + ' day' + (days === 1 ? '' : 's') + ' with sales</em></div></div>';
+  if (S.comp) html += '<p class="rp-hint">' + S.comp + ' complimentary item' + (S.comp > 1 ? 's' : '') + ' are not counted.</p>';
+  html += '<div class="dash-panel"><h3>What sold, most to least</h3>' + (list.length ? '<table class="rp-table"><tr><th>Item</th><th>Category</th><th>Sold</th><th></th><th>Sales</th><th>Share</th>' + (P ? '<th>Before</th>' : '') + '</tr>' + list.map(function (r) {
+    var pb = P && P.items[r.name] ? P.items[r.name].qty : 0, dl = P ? (r.qty - pb) : 0;
+    return '<tr><td><b>' + escH(r.name) + '</b></td><td class="h-time">' + escH(r.cat) + '</td><td><b>' + r.qty + '</b></td><td style="width:26%"><div class="rp-bar-in"><i style="width:' + Math.round(r.qty / mx * 100) + '%"></i></div></td><td>Rs. ' + f(r.rev) + '</td><td>' + pct(r.qty, S.qty) + '</td>' + (P ? '<td>' + pb + ' <small style="color:' + (dl >= 0 ? 'var(--leaf)' : '#C4432E') + '">' + (dl >= 0 ? '+' : '') + dl + '</small></td>' : '') + '</tr>';
+  }).join('') + '<tr class="rp-tot"><td>Total</td><td></td><td>' + f(S.qty) + '</td><td></td><td>Rs. ' + f(S.rev) + '</td><td></td>' + (P ? '<td>' + f(P.qty) + '</td>' : '') + '</tr></table>' : '<p class="empty-msg">Nothing sold in this period.</p>') + '</div>';
+  var M = S.milk;
+  if (M.total) {
+    var alts = Object.keys(M.alt).sort(function (x, y) { return M.alt[y] - M.alt[x]; });
+    html += '<div class="dash-panel"><h3>Which milk the drinks went with</h3><p class="rp-hint">' + f(M.total) + ' drinks use milk.</p>' +
+      '<div class="so-milk"><div><b>Fresh milk</b><span>' + f(M.fresh) + ' drinks &middot; ' + pct(M.fresh, M.total) + '</span><div class="rp-bar-in"><i style="width:' + Math.round(M.fresh / M.total * 100) + '%"></i></div></div>' + alts.map(function (k) { return '<div><b>' + escH(k) + '</b><span>' + f(M.alt[k]) + ' drinks &middot; ' + pct(M.alt[k], M.total) + '</span><div class="rp-bar-in alt"><i style="width:' + Math.round(M.alt[k] / M.total * 100) + '%"></i></div></div>'; }).join('') + '</div>' +
+      '<table class="rp-table"><tr><th>Drink</th><th>Drinks</th><th>Fresh milk</th>' + alts.map(function (k) { return '<th>' + escH(k) + '</th>'; }).join('') + '</tr>' +
+      Object.keys(M.perDrink).sort(function (x, y) { return M.perDrink[y].total - M.perDrink[x].total; }).map(function (n) { var d = M.perDrink[n], at = 0; Object.keys(d.alt).forEach(function (k) { at += d.alt[k]; }); return '<tr><td><b>' + escH(n) + '</b></td><td>' + d.total + '</td><td>' + Math.max(0, d.total - at) + '</td>' + alts.map(function (k) { return '<td>' + (d.alt[k] || 0) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  }
+  body.innerHTML = html;
+}
+(function () {
+  document.querySelectorAll('#soRange button').forEach(function (b) { b.onclick = function () { soR = b.dataset.r; renderSold(); }; });
+  ['soFrom', 'soTo', 'soCat'].forEach(function (id) { document.getElementById(id).addEventListener('change', renderSold); });
+  document.getElementById('soCsv').onclick = function () {
+    var rows = [['Item', 'Category', 'Sold', 'Sales (Rs)']].concat(soRows.map(function (r) { return [r.name, r.cat, r.qty, Math.round(r.rev)]; }));
+    var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a2.download = 'Fineapple-sales-' + soR + '.csv'; a2.click();
+  };
+})();
 
 </script>
 </body>
