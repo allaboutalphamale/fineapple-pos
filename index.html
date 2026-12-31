@@ -1922,6 +1922,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
           <label>Fix the stock: I counted (g)<input type="number" id="bnSet" inputmode="decimal" min="0" placeholder="e.g. 1500"></label>
           <button type="button" class="btn-small" id="bnSetBtn" style="align-self:end">Set stock</button>
         </div>
+        <h4 class="dd-h">How the stock number is worked out</h4>
+        <div id="bnTrace"></div>
         <h4 class="dd-h">Bean sales</h4>
         <div id="bnSales"></div>
       </section>
@@ -7657,6 +7659,7 @@ function renderBeans() {
   var quick = document.getElementById('bnQuick');
   if (!quick.children.length) [100, 200, 250, 500, 1000].forEach(function (g) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-small'; b.textContent = g >= 1000 ? '1 kg' : g + ' g'; b.onclick = function () { document.getElementById('bnG').value = g; renderBnCalc(); }; quick.appendChild(b); });
   renderBnCalc();
+  try { renderBnTrace(); } catch (e) { console.error(e); }
   var sales = getSavedOrders().filter(function (o) { return (o.items || []).some(function (i) { return beanGrams(i.name); }); }).sort(function (x, y) { return new Date(y.dateTime) - new Date(x.dateTime); });
   var tg = 0, tr = 0, tc = 0;
   var rows = sales.slice(0, 30).map(function (o) { var it = o.items.filter(function (i) { return beanGrams(i.name); })[0], g = beanGrams(it.name) * it.qty, c = g * perG; return '<tr><td>' + new Date(o.dateTime).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + g + ' g</td><td>' + bnFmt(o.revenue != null ? o.revenue : o.total) + '</td><td>' + bnFmt((o.revenue != null ? o.revenue : o.total) - c) + '</td></tr>'; }).join('');
@@ -7687,7 +7690,9 @@ function renderBnCalc() {
   document.getElementById('bnSetBtn').onclick = function () {
     var v = document.getElementById('bnSet').value; if (v === '' || !(Number(v) >= 0)) return;
     if (!ingredients['Coffee Beans']) ingredients['Coffee Beans'] = { baseQty: 0, baseUnit: 'g', minLevel: null, costPerBase: 7, category: 'Coffee & Tea', note: '' };
-    ingredients['Coffee Beans'].baseQty = Number(v); saveIngredients(); document.getElementById('bnSet').value = ''; renderBeans();
+    ingredients['Coffee Beans'].baseQty = Number(v); saveIngredients();
+    var cc = stockCounts(); cc['Coffee Beans'] = { qty: Number(v), at: new Date().toISOString() }; localStorage.setItem(COUNTS_KEY, JSON.stringify(cc));
+    document.getElementById('bnSet').value = ''; renderBeans();
   };
   document.getElementById('bnSell').onclick = function () {
     var g = bnNum('bnG'), p = bnNum('bnP'), msg = document.getElementById('bnMsg');
@@ -7818,6 +7823,32 @@ function showStockReport(kind) {
   var sv = ov.querySelector('#srSave'); if (sv) sv.onclick = function () { var bl = new Blob([buyListText(al)], { type: 'text/plain' }), a2 = document.createElement('a'); a2.href = URL.createObjectURL(bl); a2.download = 'Fineapple-buying-list.txt'; a2.click(); };
   if (al.length) localStorage.setItem('fineapple_buylist', JSON.stringify({ at: new Date().toISOString(), items: al }));
   try { if (al.length && 'Notification' in window && Notification.permission === 'granted') new Notification('Fineapple: ' + (kind === 'open' ? 'buy today' : 'buy for tomorrow'), { body: al.map(function (x) { return x.name; }).join(', ') }); } catch (e) {}
+}
+
+function renderBnTrace() {
+  var box = document.getElementById('bnTrace'); if (!box) return;
+  var c = stockCounts()['Coffee Beans'];
+  if (!c) { box.innerHTML = '<p class="rp-hint">Count the beans once ("Fix the stock" above) and this shows every gram that went in and out after that.</p>'; return; }
+  var t0 = new Date(c.at), rows = [], exp = c.qty, f = function (v) { return Math.round(v).toLocaleString(); }, when = function (d) { return new Date(d).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+  rows.push([c.at, 'You counted', c.qty, '']);
+  purchases.forEach(function (p) { if (p.kind === 'ingredient' && (p.stock || p.item) === 'Coffee Beans') { var d = new Date((p.date || '').length <= 10 ? p.date + 'T23:59:00+05:30' : p.date); if (d > t0) { var q = (Number(p.qty) || 0) * (unitToBase[p.unit] || 1); rows.push([d.toISOString(), 'Bought ' + f(q) + ' g', q, '+']); } } });
+  adjustments.forEach(function (a2) { if (a2.item === 'Coffee Beans' && new Date(a2.date) > t0) rows.push([a2.date, 'Waste / adjustment', Number(a2.amount) || 0, '+']); });
+  getSavedOrders().forEach(function (o) {
+    if (new Date(o.dateTime) <= t0) return;
+    (o.items || []).forEach(function (i) {
+      var g = 0; (recipes[i.name] || []).forEach(function (l) { if (l.ingredient === 'Coffee Beans') g += l.amount * i.qty; });
+      var bg = beanGrams(i.name); if (bg) g += bg * i.qty;
+      if (g) rows.push([o.dateTime, i.qty + ' &times; ' + escH(i.name), -g, '']);
+    });
+  });
+  rows.sort(function (x, y) { return new Date(x[0]) - new Date(y[0]); });
+  var tot = 0; rows.forEach(function (r, i) { if (i) tot += r[2]; });
+  exp = c.qty + tot;
+  var pos = beanStock(), off = Math.abs(pos - exp) > 5;
+  box.innerHTML = '<table class="rp-table"><tr><th>When</th><th>What</th><th>Grams</th></tr>' + rows.map(function (r, i) { return '<tr><td>' + when(r[0]) + '</td><td>' + (i ? r[1] : '<b>' + r[1] + '</b>') + '</td><td>' + (i ? (r[2] > 0 ? '+' : '&minus;') + f(Math.abs(r[2])) : '<b>' + f(r[2]) + '</b>') + '</td></tr>'; }).join('') +
+    '<tr class="rp-tot"><td></td><td>Should be left</td><td>' + f(exp) + ' g</td></tr></table>' +
+    (off ? '<p class="rp-hint" style="color:#C4432E"><b>The POS holds ' + f(pos) + ' g, which is ' + f(Math.abs(pos - exp)) + ' g ' + (pos > exp ? 'more' : 'less') + ' than the list says.</b> Something changed the number outside of sales. If the list is right, press the button.</p><button type="button" class="btn-small" id="bnUse">Set stock to ' + f(exp) + ' g</button>' : '<p class="rp-hint" style="color:var(--leaf)"><b>The POS matches the list.</b> If the real bag weighs different, type the real grams above.</p>');
+  var u = document.getElementById('bnUse'); if (u) u.onclick = function () { ingredients['Coffee Beans'].baseQty = Math.max(0, exp); saveIngredients(); renderBeans(); };
 }
 
 </script>
