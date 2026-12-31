@@ -1681,6 +1681,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .milk-ask-b small{display:block;font-size:11px;font-weight:600;color:#C4432E;margin-top:4px}
 .milk-ask-x{margin-top:14px;border:0;background:none;color:var(--text-dim);font:inherit;cursor:pointer}
 
+/* tables screen: floor plan on the left, live orders on the right */
+.tables-layout{padding:16px 20px}
+.tables-split{display:grid;grid-template-columns:auto minmax(320px,1fr);gap:20px;align-items:start}
+.fp-wrap{position:relative;overflow:hidden;margin:0}
+.fp-wrap .floor-plan{position:absolute;left:0;top:-135px;width:800px;height:900px;min-height:0;max-width:none;margin:0;transform-origin:0 0}
+.fp-table{background:#fff;color:var(--ink);border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent);box-shadow:none}
+.fp-table.fp-occupied{background:var(--leaf);color:#fff;border:2px solid var(--leaf);box-shadow:0 6px 16px rgba(0,0,0,.14)}
+.fp-chair{background:#fff;color:var(--ink);border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);box-shadow:none}
+.fp-chair.fp-chair-occupied{background:var(--orange);color:#fff;border-color:var(--orange);box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.live-board{margin:0;position:sticky;top:0}
+.lb-list{max-height:calc(100vh - 230px)}
+.lb-row{grid-template-columns:58px 1fr 44px 64px;gap:8px;font-size:14px}
+.lb-hint{display:none}
+@media(max-width:900px){.tables-split{grid-template-columns:1fr}.fp-wrap{margin:0 auto}}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1754,8 +1769,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 
   <!-- ===== TABLES SCREEN (floor plan) ===== -->
   <main class="screen tables-layout" id="screen-tables" style="display:none;">
-    <section class="live-board" id="liveBoard"></section>
-    <div class="floor-plan" id="floorPlan"></div>
+    <div class="tables-split">
+      <div class="fp-wrap" id="fpWrap"><div class="floor-plan" id="floorPlan"></div></div>
+      <section class="live-board" id="liveBoard"></section>
+    </div>
   </main>
 
   <!-- ===== TABLE SUMMARY OVERLAY ===== -->
@@ -4443,8 +4460,19 @@ Object.keys(FP_RAW).forEach(function (t) {
   FLOOR_LAYOUT[t] = L;
 });
 
+function fitFloorPlan() {
+  const wrap = document.getElementById('fpWrap'), plan = document.getElementById('floorPlan');
+  if (!wrap || !plan || wrap.offsetParent === null) return;
+  const PW = 800, PH = 640;
+  const w = wrap.parentElement.clientWidth - 380, top = wrap.getBoundingClientRect().top;
+  const s = Math.max(0.45, Math.min(1, (w > 300 ? w : wrap.parentElement.clientWidth) / PW, (window.innerHeight - top - 20) / PH));
+  plan.style.transform = 'scale(' + s + ')'; plan.style.top = Math.round(-135 * s) + 'px';
+  wrap.style.width = Math.round(PW * s) + 'px'; wrap.style.height = Math.round(PH * s) + 'px';
+}
+window.addEventListener('resize', () => { try { fitFloorPlan(); } catch (e) {} });
 function renderFloorPlan() {
   try { liveSync(); renderLiveBoard(); } catch (e) {}
+  setTimeout(() => { try { fitFloorPlan(); } catch (e) {} }, 0);
   const plan = document.getElementById('floorPlan');
   plan.innerHTML = '';
 
