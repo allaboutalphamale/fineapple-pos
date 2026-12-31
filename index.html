@@ -1696,6 +1696,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
 .lb-hint{display:none}
 @media(max-width:900px){.tables-split{grid-template-columns:1fr}.fp-wrap{margin:0 auto}}
 
+.stock-check{background:#fff;border:1px solid var(--hair);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.stock-check summary{cursor:pointer;font-weight:700;font-size:15px}
+.sc-wrap{overflow-x:auto}.sc-table td,.sc-table th{white-space:nowrap;font-size:13px;vertical-align:top}
+.sc-table tr.sc-bad{background:#FBEAE6}
+.sc-in{display:flex;gap:6px}.sc-in input{width:90px;font:inherit;font-size:13px;padding:6px 8px;border:1.5px solid var(--hair);border-radius:8px}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2070,6 +2076,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--moss)!im
   <!-- ===== STOCK SCREEN ===== -->
   <main class="screen stock-layout" id="screen-stock" style="display:none;">
     <div class="stock-editor">
+      <details class="stock-check" id="stockCheckBox"><summary>Stock check: does the POS match what is really in the cafe?</summary><div id="stockCheck"></div></details>
       <div class="sk-toolbar">
         <input type="search" id="stockSearch" placeholder="Search stock...">
         <select id="stockFilter">
@@ -3890,6 +3897,7 @@ function stockLedgerHtml(name, ctx) {
 // ================= STOCK SCREEN =================
 var stockClosedCats = {}, stockOpenCat = null;
 function renderStockScreen() {
+  try { renderStockCheck(); } catch (e) { console.error(e); }
   const listEl = document.getElementById('stockList');
   listEl.innerHTML = '';
   const names = Object.keys(ingredients);
@@ -7689,6 +7697,62 @@ function renderBnCalc() {
 })();
 
 try { liveSync(); } catch (e) {}
+
+
+// ================= STOCK CHECK: expected stock from the records vs what the POS shows =================
+var COUNTS_KEY = 'fineapple_counts';
+function stockCounts() { var c = safeJSONParse(localStorage.getItem(COUNTS_KEY), {}); return (c && typeof c === 'object' && !Array.isArray(c)) ? c : {}; }
+function stockMovement(name, since) {
+  var r = { bought: 0, made: 0, sold: 0, batch: 0, adj: 0, orders: 0 }, ing = ingredients[name], t0 = new Date(since);
+  purchases.forEach(function (p) { if (p.kind === 'ingredient' && (p.stock || p.item) === name && new Date((p.date || '').length <= 10 ? p.date + 'T23:59:00+05:30' : p.date) > t0) r.bought += (Number(p.qty) || 0) * (unitToBase[p.unit] || 1); });
+  batchLog.forEach(function (b) { if (new Date(b.date) <= t0) return; if (b.output === name) r.made += Number(b.actualYield) || 0; (b.inputs || []).forEach(function (x) { if (x.ingredient === name) r.batch += Number(x.amount) || 0; }); });
+  adjustments.forEach(function (a) { if (a.item === name && new Date(a.date) > t0) r.adj += Number(a.amount) || 0; });
+  getSavedOrders().forEach(function (o) {
+    if (new Date(o.dateTime) <= t0) return; var used = 0;
+    (o.items || []).forEach(function (i) {
+      (recipes[i.name] || []).forEach(function (l) { if (l.ingredient === name) used += l.amount * i.qty; });
+      if (name === 'Coffee Beans') { var g = beanGrams(i.name); if (g) used += g * i.qty; }
+    });
+    (o.milkSwaps || []).forEach(function (s) { var amt = milkLineAmount(s.drink); if (name === 'Milk') used -= amt * s.qty; if (s.ingredient === name) used += amt * s.qty * (s.factor || 1); });
+    (o.takeaway || []).forEach(function (tk) { if (tk.name === name) used += tk.qty; });
+    if (used) r.orders++;
+    r.sold += used;
+  });
+  return r;
+}
+function renderStockCheck() {
+  var box = document.getElementById('stockCheck'); if (!box) return;
+  var counts = stockCounts(), inUse = {};
+  Object.keys(recipes).forEach(function (n) { recipes[n].forEach(function (l) { inUse[l.ingredient] = 1; }); });
+  Object.keys(batchRecipes).forEach(function (n) { inUse[n] = 1; batchRecipes[n].forEach(function (l) { inUse[l.ingredient] = 1; }); });
+  inUse['Coffee Beans'] = 1;
+  var names = Object.keys(ingredients).filter(function (n) { return inUse[n]; }).sort();
+  var u = function (n) { return ingredients[n].baseUnit || ''; }, f = function (v) { return Math.round(v).toLocaleString(); };
+  var pri = ['Coffee Beans', 'Milk', 'Coco Fresh Coconut Milk Powder (300 g)'];
+  names.sort(function (x, y) { var cx = counts[x] ? 0 : 1, cy = counts[y] ? 0 : 1; if (cx !== cy) return cx - cy; var px = pri.indexOf(x) < 0 ? 9 : pri.indexOf(x), py = pri.indexOf(y) < 0 ? 9 : pri.indexOf(y); return px - py || (x < y ? -1 : 1); });
+  var nCounted = names.filter(function (n) { return counts[n]; }).length;
+  var rows = names.map(function (n, idx) {
+    var c0 = counts[n], c = c0 || { qty: 0, at: '2000-01-01T00:00:00Z', d1: true }, pos = ingredients[n].baseQty, m = stockMovement(n, c.at), exp = m ? c.qty + m.bought + m.made - m.sold - m.batch + m.adj : null, diff = m ? pos - exp : null;
+    var bad = m && Math.abs(diff) > Math.max(5, 0.03 * Math.max(c.qty, exp, 1));
+    return (idx === nCounted && nCounted > 0 ? '<tr><td colspan="8" class="h-time" style="padding-top:12px"><b>Not counted yet</b></td></tr>' : '') + '<tr class="' + (bad ? 'sc-bad' : '') + '"><td><b>' + escH(n) + '</b></td>' +
+      '<td>' + (c0 ? f(c.qty) + ' ' + u(n) + '<br><span class="h-time">' + new Date(c.at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</span>' : '<span class="h-time">from day 1 of the records<br>(no opening stock)</span>') + '</td>' +
+      '<td>' + (m ? '+' + f(m.bought + m.made) : '') + '</td><td>' + (m ? '&minus;' + f(m.sold + m.batch - m.adj) : '') + '</td>' +
+      '<td>' + (m ? '<b>' + f(exp) + '</b>' : '') + '</td><td><b>' + f(pos) + ' ' + u(n) + '</b></td>' +
+      '<td>' + (m ? (bad ? '<b style="color:#C4432E">' + (diff > 0 ? '+' : '') + f(diff) + ' off</b>' + (c0 ? '' : '<br><button type="button" class="btn-small sc-use" data-n="' + escH(n) + '" data-v="' + Math.round(Math.max(0, exp)) + '">Use records (' + f(Math.max(0, exp)) + ')</button>') : '<span style="color:var(--leaf)">matches</span>') : '') + '</td>' +
+      '<td class="sc-in"><input type="number" min="0" inputmode="decimal" placeholder="real ' + u(n) + '" data-n="' + escH(n) + '"><button type="button" class="btn-small sc-save" data-n="' + escH(n) + '">Save count</button></td></tr>';
+  }).join('');
+  box.innerHTML = '<p class="rp-hint">How it works: count an item once and type it in. From then on the POS works out what should be left (your count + what you bought and made, minus what sales, batches and waste used) and shows it next to what the POS holds. Red = they do not match, so something was missed or a stock number was changed by hand. Saving a count also sets the POS stock to it. Items you have not counted are checked from your very first bill; if you already had stock before that bill, count it instead.</p>' +
+    '<div class="sc-wrap"><table class="rp-table sc-table"><tr><th>Item</th><th>Last count</th><th>In</th><th>Out</th><th>Should be</th><th>POS says</th><th>Check</th><th>Count it now</th></tr>' + rows + '</table></div>';
+  box.querySelectorAll('.sc-use').forEach(function (b) { b.onclick = function () { var n = b.dataset.n; if (!confirm('Set ' + n + ' to ' + b.dataset.v + ' ' + (ingredients[n].baseUnit || '') + ' (what your bills and sales say)? Only do this if there was no stock before your first bill.')) return; ingredients[n].baseQty = Number(b.dataset.v); saveIngredients(); renderStockScreen(); }; });
+  box.querySelectorAll('.sc-save').forEach(function (b) {
+    b.onclick = function () {
+      var n = b.dataset.n, inp = box.querySelector('input[data-n="' + n.replace(/"/g, '\\"') + '"]'), v = inp ? inp.value : '';
+      if (v === '' || !(Number(v) >= 0)) return;
+      var c = stockCounts(); c[n] = { qty: Number(v), at: new Date().toISOString() }; localStorage.setItem(COUNTS_KEY, JSON.stringify(c));
+      ingredients[n].baseQty = Number(v); saveIngredients(); renderStockScreen();
+    };
+  });
+}
 
 </script>
 </body>
