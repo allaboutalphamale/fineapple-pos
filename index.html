@@ -6841,21 +6841,42 @@ function renderReadyMade() {
   Object.keys(menu).forEach(function (c) { menu[c].forEach(function (it) {
     var rec = recipes[it.name];
     if (!rec || rec.length !== 1 || rec[0].amount !== 1 || !ingredients[rec[0].ingredient]) return;
-    var ing = rec[0].ingredient, bought = 0, spent = 0;
-    purchases.forEach(function (p) { if ((p.stock || p.item) === ing && p.kind === 'ingredient' || p.item === ing) { bought += Number(p.qty) || 0; spent += Number(p.total) || 0; } });
-    if (bought > 0) items.push({ name: it.name, price: it.price, ing: ing, bought: bought, spent: spent });
+    var ing = rec[0].ingredient;
+    var lots = purchases.filter(function (p) { return ((p.stock || p.item) === ing && p.kind === 'ingredient') || p.item === ing; })
+      .filter(function (p) { return (Number(p.qty) || 0) > 0; })
+      .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
+      .map(function (p) { return { date: p.date, supplier: p.supplier || '', qty: Number(p.qty) || 0, spent: Number(p.total) || 0, sold: 0, comp: 0, rev: 0 }; });
+    if (lots.length) items.push({ name: it.name, price: it.price, ing: ing, lots: lots });
   }); });
   if (!items.length) { box.innerHTML = '<p class="empty-msg">No ready-made items yet.</p>'; return; }
-  var sold = {}, rev = {};
-  getSavedOrders().forEach(function (o) {
-    var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
-    (o.items || []).forEach(function (i) { sold[i.name] = (sold[i.name] || 0) + i.qty; rev[i.name] = (rev[i.name] || 0) + i.price * i.qty * ratio; });
-  });
+  var orders = getSavedOrders().slice().sort(function (a, b) { return String(a.dateTime).localeCompare(String(b.dateTime)); });
   var f = function (v) { return 'Rs. ' + Math.round(v); };
+  var ord = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+  var dl = function (d) { var x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  var lossC = 'color-mix(in srgb,var(--orange) 82%,#000)';
   box.innerHTML = items.map(function (x) {
-    var s = sold[x.name] || 0, r = rev[x.name] || 0, net = r - x.spent, left = ingredients[x.ing].baseQty, each = x.spent / x.bought;
-    var msg = net >= 0 ? '<span style="color:var(--leaf)"><b>In profit by ' + f(net) + '</b></span>' : '<span style="color:color-mix(in srgb,var(--orange) 82%,#000)"><b>Not in profit yet: sell ' + Math.ceil(-net / x.price) + ' more to cover what you paid</b></span>';
-    return '<div class="bestseller-row"><span><b>' + escH(x.name) + '</b><br><span class="h-time">Bought ' + x.bought + ' for ' + f(x.spent) + ' (' + f(each) + ' each), sells ' + f(x.price) + ', profit ' + f(x.price - each) + ' per slice</span><br><span class="h-time">Sold ' + s + ' (' + f(r) + ') · ' + Math.round(left) + ' left' + (left > 0 ? ', worth ' + f(left * (x.price - each)) + ' more profit' : '') + '</span></span><span style="text-align:right">' + msg + '</span></div>';
+    orders.forEach(function (o) {
+      var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
+      (o.items || []).forEach(function (i) {
+        if (i.name !== x.name) return;
+        var n = i.qty, each = i.price * ratio, li = 0;
+        while (n > 0) {
+          while (li < x.lots.length - 1 && x.lots[li].sold + x.lots[li].comp >= x.lots[li].qty) li++;
+          if (o.paymentMethod === 'Complimentary') x.lots[li].comp++; else { x.lots[li].sold++; x.lots[li].rev += each; } n--;
+        }
+      });
+    });
+    var tb = 0, ts = 0, tsold = 0, trev = 0, tcomp = 0;
+    var rows = x.lots.map(function (l, k) {
+      var each = l.spent / l.qty, net = l.rev - l.spent, left = Math.max(0, l.qty - l.sold - l.comp);
+      tb += l.qty; tcomp += l.comp; ts += l.spent; tsold += l.sold; trev += l.rev;
+      var msg = net >= 0 ? '<span style="color:var(--leaf)"><b>In profit by ' + f(net) + '</b></span>' : '<span style="color:' + lossC + '"><b>Not in profit yet: sell ' + Math.ceil(-net / x.price) + ' more</b></span>';
+      return '<div class="bestseller-row" style="padding-left:12px"><span><b>' + (ord[k] || (k + 1) + 'th') + ' stock</b> · ' + dl(l.date) + (l.supplier ? ' · ' + escH(l.supplier) : '') + '<br><span class="h-time">Bought ' + l.qty + ' for ' + f(l.spent) + ' (' + f(each) + ' each), sells ' + f(x.price) + ', profit ' + f(x.price - each) + ' each</span><br><span class="h-time">Sold ' + l.sold + ' (' + f(l.rev) + ') · <b>Complimentary ' + l.comp + '</b>' + (l.comp ? ' (cost ' + f(l.comp * each) + ')' : '') + ' · ' + left + ' left' + (left > 0 ? ', worth ' + f(left * (x.price - each)) + ' more profit' : '') + '</span></span><span style="text-align:right">' + msg + '</span></div>';
+    }).join('');
+    var tnet = trev - ts;
+    var tmsg = tnet >= 0 ? '<span style="color:var(--leaf)"><b>In profit by ' + f(tnet) + '</b></span>' : '<span style="color:' + lossC + '"><b>Not in profit yet</b></span>';
+    var head = '<div class="bestseller-row"><span><b>' + escH(x.name) + '</b>' + (x.lots.length > 1 ? '<br><span class="h-time">All ' + x.lots.length + ' stocks together: bought ' + tb + ' for ' + f(ts) + ', sold ' + tsold + ' (' + f(trev) + '), complimentary ' + tcomp + '</span>' : '') + '</span>' + (x.lots.length > 1 ? '<span style="text-align:right">' + tmsg + '</span>' : '') + '</div>';
+    return head + rows;
   }).join('');
 }
 
@@ -6867,12 +6888,14 @@ function renderBatchProfit() {
   var batches = Object.keys(used).map(function (n) {
     var logs = batchLog.filter(function (b) { return b.output === n; });
     if (!logs.length) return null;
-    return { name: n, made: logs.reduce(function (s, b) { return s + (Number(b.actualYield) || 0); }, 0), cost: logs.reduce(function (s, b) { return s + (Number(b.totalCost) || 0); }, 0), since: logs.map(function (b) { return b.date; }).sort()[0], drinks: used[n] };
+    return { name: n, made: logs.reduce(function (s, b) { return s + (Number(b.actualYield) || 0); }, 0), cost: logs.reduce(function (s, b) { return s + (Number(b.totalCost) || 0); }, 0), since: logs.map(function (b) { return b.date; }).sort()[0], drinks: used[n], lots: logs.slice().sort(function (p, q) { return String(p.date).localeCompare(String(q.date)); }).map(function (b) { return { date: b.date, made: Number(b.actualYield) || 0, cost: Number(b.totalCost) || 0, used: 0, sold: 0, comp: 0, contrib: 0 }; }) };
   }).filter(function (x) { return x && x.cost > 0; });
   if (!batches.length) { box.innerHTML = '<p class="empty-msg">No batches made yet. Make one on the Production tab and it shows here.</p>'; return; }
-  var orders = getSavedOrders();
+  var orders = getSavedOrders().slice().sort(function (p, q) { return String(p.dateTime).localeCompare(String(q.dateTime)); });
+  var ordn = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+  var dl = function (d) { var x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
   box.innerHTML = batches.map(function (b) {
-    var unit = ingredients[b.name].baseUnit || 'ml', base = effectiveCostPerBase(b.name), sold = 0, usedAmt = 0, rev = 0, contrib = 0, fullCost = 0, perDrink = {};
+    var unit = ingredients[b.name].baseUnit || 'ml', base = effectiveCostPerBase(b.name), sold = 0, usedAmt = 0, rev = 0, contrib = 0, fullCost = 0, perDrink = {}, compN = 0, compCost = 0, li = 0;
     orders.forEach(function (o) {
       if (new Date(o.dateTime) < new Date(b.since)) return;
       var ratio = (o.revenue != null && o.total > 0) ? o.revenue / o.total : (o.paymentMethod === 'Complimentary' ? 0 : 1);
@@ -6881,6 +6904,12 @@ function renderBatchProfit() {
         var info = calculateProductCost(i.name), full = info ? info.cost + (otherCosts[i.name] || 0) : 0, foam = base ? d.amt * base.cost : 0, r = i.price * i.qty * ratio;
         sold += i.qty; usedAmt += i.qty * d.amt; rev += r; contrib += r - i.qty * (full - foam); fullCost += i.qty * full;
         perDrink[i.name] = (perDrink[i.name] || 0) + i.qty;
+        var isC = o.paymentMethod === 'Complimentary', perU = (r - i.qty * (full - foam)) / i.qty;
+        if (isC) { compN += i.qty; compCost += i.qty * full; }
+        for (var q = 0; q < i.qty; q++) {
+          while (li < b.lots.length - 1 && b.lots[li].used + d.amt > b.lots[li].made + 0.001) li++;
+          var L = b.lots[li]; L.used += d.amt; L.contrib += perU; if (isC) L.comp++; else L.sold++;
+        }
       });
     });
     var left = ingredients[b.name].baseQty, net = contrib - b.cost;
@@ -6891,7 +6920,10 @@ function renderBatchProfit() {
     var its = Object.keys(perDrink).map(function (n) { return escH(n) + ' x' + perDrink[n]; }).join(', ') || 'No drink sold with it yet.';
     return '<div class="bestseller-row"><span><b>' + escH(b.name) + '</b><br><span class="h-time">Made ' + Math.round(b.made) + ' ' + unit + ' for ' + f(b.cost) + ' (' + f(b.made ? b.cost / b.made * 100 : 0) + ' per 100 ' + unit + ')</span><br>' +
       '<span class="h-time"><b>' + Math.round(left) + ' ' + unit + ' left</b> (about ' + drinksLeft + ' more drinks' + (drinksLeft && avgC ? ', worth ' + f(drinksLeft * avgC) + ' more profit' : '') + ')</span><br>' +
-      '<span class="h-time">Sold ' + sold + (sold === 1 ? ' drink (' : ' drinks (') + f(rev) + ') · used ' + Math.round(usedAmt) + ' ' + unit + (other > 5 ? ' · other use / waste / tests ' + Math.round(other) + ' ' + unit : '') + '</span><br><span class="h-time">' + its + '</span></span><span style="text-align:right">' + msg + '</span></div>';
+      '<span class="h-time">Sold ' + (sold - compN) + ((sold - compN) === 1 ? ' drink (' : ' drinks (') + f(rev) + ') · <b>Complimentary ' + compN + '</b>' + (compN ? ' (cost ' + f(compCost) + ')' : '') + ' · used ' + Math.round(usedAmt) + ' ' + unit + (other > 5 ? ' · other use / waste / tests ' + Math.round(other) + ' ' + unit : '') + '</span><br><span class="h-time">' + its + '</span></span><span style="text-align:right">' + msg + '</span></div>' + (b.lots.length > 1 ? b.lots.map(function (L, k) {
+      var n2 = L.contrib - L.cost, left2 = Math.max(0, L.made - L.used);
+      return '<div class="bestseller-row" style="padding-left:12px"><span><b>' + (ordn[k] || (k + 1) + 'th') + ' batch</b> · ' + dl(L.date) + '<br><span class="h-time">Made ' + Math.round(L.made) + ' ' + unit + ' for ' + f(L.cost) + '</span><br><span class="h-time">Sold ' + L.sold + ' · <b>Complimentary ' + L.comp + '</b> · ' + Math.round(left2) + ' ' + unit + ' left</span></span><span style="text-align:right">' + (n2 >= 0 ? '<span style="color:var(--leaf)"><b>In profit by ' + f(n2) + '</b></span>' : '<span style="color:color-mix(in srgb,var(--orange) 82%,#000)"><b>Not in profit yet: ' + f(-n2) + ' to go</b></span>') + '</span></div>';
+    }).join('') : '');
   }).join('') + '<p class="empty-msg" style="padding:6px 0 0;text-align:left;font-size:11px">Profit here = what the drinks earned, minus their other ingredients, minus what the batch cost to make.</p>';
 }
 
